@@ -735,7 +735,57 @@ export default function App() {
               </div>
 
               {/* Wide Centered Command Bar */}
-              <div ref={heroBoxRef} className="relative pt-2 text-left">
+              <div ref={heroBoxRef} className="relative pt-3 text-left">
+                {winterMode && (
+                  <>
+                    {/* Left sculpted snow drift sitting naturally on the top rim */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 130 22"
+                      className="pointer-events-none absolute -top-[1px] left-5 w-[112px] h-[19px] z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
+                      fill="none"
+                    >
+                      <defs>
+                        <linearGradient id="snowLeft" x1="0" y1="0" x2="0" y2="22" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stopColor="#FFFFFF" />
+                          <stop offset="68%" stopColor="#E6F2F8" />
+                          <stop offset="100%" stopColor="#BDD4E2" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M2 16 C12 7, 26 5, 40 9 C52 2, 72 1, 86 9 C99 6, 114 8, 128 16 C122 18, 116 17, 110 19 C104 21, 98 16, 90 17 C78 18, 66 20, 56 17 C44 15, 34 21, 24 18 C14 16, 8 18, 2 16 Z"
+                        fill="url(#snowLeft)"
+                      />
+                    </svg>
+
+                    {/* Right sculpted snow drift + minimalist holly sprig above Inspect button */}
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 120 26"
+                      className="pointer-events-none absolute -top-[3px] right-6 w-[104px] h-[22px] z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
+                      fill="none"
+                    >
+                      <defs>
+                        <linearGradient id="snowRight" x1="0" y1="0" x2="0" y2="24" gradientUnits="userSpaceOnUse">
+                          <stop offset="0%" stopColor="#FFFFFF" />
+                          <stop offset="68%" stopColor="#E6F2F8" />
+                          <stop offset="100%" stopColor="#BDD4E2" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M4 20 C14 12, 28 10, 42 13 C54 6, 74 5, 88 12 C100 10, 110 13, 118 20 C110 22, 102 20, 94 22 C84 24, 72 19, 60 21 C46 23, 34 19, 22 22 C14 23, 9 21, 4 20 Z"
+                        fill="url(#snowRight)"
+                      />
+                      {/* Tiny holly leaves + ruby berries */}
+                      <path d="M88 11 C82 5, 76 6, 75 11 C79 13, 84 13, 88 11 Z" fill="#10B981" />
+                      <path d="M88 11 C94 5, 100 6, 101 11 C97 13, 92 13, 88 11 Z" fill="#059669" />
+                      <circle cx="88" cy="10" r="2.2" fill="#EF4444" />
+                      <circle cx="85.8" cy="12.6" r="1.9" fill="#DC2626" />
+                      <circle cx="90.2" cy="12.6" r="1.9" fill="#DC2626" />
+                      <circle cx="87.4" cy="9.3" r="0.6" fill="#FCA5A5" />
+                    </svg>
+                  </>
+                )}
                 <form
                   onSubmit={handleHeroSubmit}
                   className={`relative flex flex-col sm:flex-row items-stretch gap-2 p-1.5 rounded-2xl border shadow-[0_24px_70px_rgba(0,0,0,0.58)] focus-within:border-[#10B981]/75 transition-colors overflow-hidden ${
@@ -748,21 +798,9 @@ export default function App() {
                   <div
                     aria-hidden="true"
                     className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent to-transparent ${
-                      winterMode ? 'via-[#F8FAFC]/65' : 'via-white/30'
+                      winterMode ? 'via-[#FEF3C7]/45' : 'via-white/30'
                     }`}
                   />
-                  {winterMode && (
-                    <>
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-0 left-6 w-24 h-[3px] rounded-b-full bg-gradient-to-b from-white/75 to-white/10 blur-[0.4px]"
-                      />
-                      <div
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-0 right-10 w-20 h-[3px] rounded-b-full bg-gradient-to-b from-white/70 to-white/10 blur-[0.4px]"
-                      />
-                    </>
-                  )}
                   <div className="relative flex-1">
                     <Search
                       className="w-4 h-4 text-[#6B7280] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
