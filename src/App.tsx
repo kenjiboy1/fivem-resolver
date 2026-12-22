@@ -736,25 +736,6 @@ export default function App() {
 
               {/* Wide Centered Command Bar */}
               <div ref={heroBoxRef} className="relative pt-2 text-left">
-                {/* Delicate snow-cap accents resting cleanly along the top rim of the command bar */}
-                {winterMode && (
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 760 14"
-                    preserveAspectRatio="none"
-                    className="pointer-events-none absolute -top-[2px] left-5 right-5 w-[calc(100%-2.5rem)] h-3.5 z-20"
-                    fill="none"
-                  >
-                    <path
-                      d="M12 12 C28 2, 58 2, 76 11 C94 6, 114 8, 128 12 Z"
-                      fill="rgba(248,250,252,0.88)"
-                    />
-                    <path
-                      d="M598 12 C618 3, 650 2, 672 10 C692 5, 720 6, 742 12 Z"
-                      fill="rgba(248,250,252,0.88)"
-                    />
-                  </svg>
-                )}
                 <form
                   onSubmit={handleHeroSubmit}
                   className={`relative flex flex-col sm:flex-row items-stretch gap-2 p-1.5 rounded-2xl border shadow-[0_24px_70px_rgba(0,0,0,0.58)] focus-within:border-[#10B981]/75 transition-colors overflow-hidden ${
@@ -763,13 +744,25 @@ export default function App() {
                       : 'glass-panel border-[#283240]'
                   }`}
                 >
-                  {/* Subtle winter frosted top sheen */}
+                  {/* Subtle winter frosted top rim sheen */}
                   <div
                     aria-hidden="true"
                     className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent to-transparent ${
-                      winterMode ? 'via-[#FEF3C7]/45' : 'via-white/30'
+                      winterMode ? 'via-[#F8FAFC]/65' : 'via-white/30'
                     }`}
                   />
+                  {winterMode && (
+                    <>
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0 left-6 w-24 h-[3px] rounded-b-full bg-gradient-to-b from-white/75 to-white/10 blur-[0.4px]"
+                      />
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-0 right-10 w-20 h-[3px] rounded-b-full bg-gradient-to-b from-white/70 to-white/10 blur-[0.4px]"
+                      />
+                    </>
+                  )}
                   <div className="relative flex-1">
                     <Search
                       className="w-4 h-4 text-[#6B7280] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"

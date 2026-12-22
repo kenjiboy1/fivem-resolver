@@ -51,21 +51,14 @@ Cloudflare geeft je direct een veilige `https://` URL (of koppel je eigen domein
 
 ---
 
-## Optie 3: Frontend op Cloudflare Workers Static Assets + Backend op aparte Node-host
+## Optie 3: Alles-in-één op Cloudflare Workers (Geen aparte hosting nodig!)
 
-`wrangler.toml` staat nu direct goed ingesteld voor **Cloudflare Workers Static Assets** (`npx wrangler deploy` met `[assets] directory = "./dist"`).
+`worker/index.ts` draait nu **alle live `/api/*` endpoints** (master server list, server resolve, batch, DNS-over-HTTPS, IP hosting info en icon proxy) rechtstreeks op **Cloudflare Workers**, samen met de frontend in `dist/`.
 
-1. Zet eerst de backend (Optie 1) online, bijvoorbeeld op `https://api.jouwdomein.nl` met:
-   ```env
-   ALLOWED_ORIGIN=https://fivem-resolver.<jouw-subdomain>.workers.dev
-   TRUST_PROXY=1
-   ```
-2. Stel in Cloudflare (Workers & Pages -> Build settings) in:
+1. Push/sync je bestanden naar GitHub (met `worker/index.ts` en `wrangler.toml`).
+2. In Cloudflare (**Workers & Pages → Settings → Build**):
    - **Build command:** `npm run build`
    - **Deploy command:** `npx wrangler deploy`
-   - **Environment variable:** `VITE_API_BASE=https://api.jouwdomein.nl`
-3. Voor **Cloudflare Pages** handmatig via Wrangler CLI:
-   ```bash
-   VITE_API_BASE=https://api.jouwdomein.nl npm run build
-   npx wrangler pages deploy dist --project-name=fivem-resolver
-   ```
+3. Deploy — er zijn **geen** secret keys of extra hosting nodig!
+
+> Tip: Draait het op een gratis Cloudflare Workers-plan en merk je dat `/api/overview` (het live streamen van ~32.000 servers) tegen de 10ms CPU-limiet van het gratis plan aanloopt? Dan werkt **Optie 1** (Node.js/VPS/Railway/Render) altijd zonder die CPU-limiet.
