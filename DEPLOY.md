@@ -4,7 +4,7 @@ Deze app bestaat uit twee delen:
 1. **Frontend** (`dist/`) — de website (React + Vite).
 2. **Backend** (`server.ts` / `dist-server/server.js`) — haalt live alle ~31.000+ FiveM/RedM servers van Cfx.re op, doet reverse DNS & IP-hosting lookup en proxiet server-iconen (`/api/*`).
 
-> **Belangrijk voor Cloudflare:** Cloudflare Pages kan alleen statische bestanden (`dist/`) hosten. De live `/api/*` backend gebruikt Node.js (`node:dns/promises` + grote master-list cache) en moet dus op een **Node.js-hosting** draaien. Je hebt hieronder 3 simpele opties:
+> **Belangrijk voor Cloudflare:** Cloudflare Workers / Pages kan alleen statische bestanden (`dist/`) hosten zonder Node.js `dns`-support. De live `/api/*` backend moet dus op een **Node.js-hosting** draaien. Je hebt hieronder 3 simpele opties:
 
 ---
 
@@ -51,23 +51,21 @@ Cloudflare geeft je direct een veilige `https://` URL (of koppel je eigen domein
 
 ---
 
-## Optie 3: Frontend op Cloudflare Pages + Backend op aparte Node-host
+## Optie 3: Frontend op Cloudflare Workers Static Assets + Backend op aparte Node-host
 
-Als je de voorkant per se op **Cloudflare Pages** wilt zetten:
+`wrangler.toml` staat nu direct goed ingesteld voor **Cloudflare Workers Static Assets** (`npx wrangler deploy` met `[assets] directory = "./dist"`).
+
 1. Zet eerst de backend (Optie 1) online, bijvoorbeeld op `https://api.jouwdomein.nl` met:
    ```env
-   ALLOWED_ORIGIN=https://fivem-resolver.pages.dev
+   ALLOWED_ORIGIN=https://fivem-resolver.<jouw-subdomain>.workers.dev
    TRUST_PROXY=1
    ```
-2. Deploy de frontend op **Cloudflare Pages**:
-   - Framework preset: `Vite`
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Environment variable: `VITE_API_BASE=https://api.jouwdomein.nl`
-   - `public/_redirects` en `public/_headers` + `wrangler.toml` staan al klaar in dit project!
-
-Handmatig deployen via Wrangler CLI:
-```bash
-VITE_API_BASE=https://api.jouwdomein.nl npm run build
-npx wrangler pages deploy dist --project-name=fivem-resolver
-```
+2. Stel in Cloudflare (Workers & Pages -> Build settings) in:
+   - **Build command:** `npm run build`
+   - **Deploy command:** `npx wrangler deploy`
+   - **Environment variable:** `VITE_API_BASE=https://api.jouwdomein.nl`
+3. Voor **Cloudflare Pages** handmatig via Wrangler CLI:
+   ```bash
+   VITE_API_BASE=https://api.jouwdomein.nl npm run build
+   npx wrangler pages deploy dist --project-name=fivem-resolver
+   ```
