@@ -20,8 +20,17 @@ export function BrandLogo({
   const hatGradId = `fr-santa-hat-${uid}`;
 
   return (
-    <span className={`inline-flex items-center gap-2.5 select-none ${className}`}>
-      <span className="relative inline-flex shrink-0">
+    <span className={`group/brand inline-flex items-center gap-2.5 select-none ${className}`}>
+      <span className="relative inline-flex shrink-0 transition-transform duration-300 ease-out group-hover/brand:scale-[1.06] group-hover/brand:-translate-y-[1px]">
+        {/* Soft hover aura behind mark */}
+        <span
+          aria-hidden="true"
+          className={`pointer-events-none absolute -inset-1.5 rounded-full blur-md opacity-0 group-hover/brand:opacity-100 transition-opacity duration-300 ${
+            festive
+              ? 'bg-gradient-to-tr from-[#10B981]/35 via-[#FDE68A]/20 to-[#EF4444]/20'
+              : 'bg-[#10B981]/30'
+          }`}
+        />
         <svg
           width={compact ? 28 : size}
           height={compact ? 28 : size}
@@ -29,7 +38,7 @@ export function BrandLogo({
           fill="none"
           xmlns="http://www.w3.org/2000/svg"
           aria-hidden="true"
-          className="shrink-0"
+          className="relative shrink-0"
         >
           <defs>
             <linearGradient id={rGradId} x1="8" y1="10" x2="52" y2="48" gradientUnits="userSpaceOnUse">
@@ -130,7 +139,7 @@ export function BrandLogo({
           <svg
             viewBox="0 0 36 28"
             aria-hidden="true"
-            className="pointer-events-none absolute -top-2 -left-1.5 w-6 h-5 -rotate-[18deg] drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
+            className="pointer-events-none absolute -top-2 -left-1.5 w-6 h-5 -rotate-[18deg] origin-[45%_88%] transition-transform duration-300 ease-out group-hover/brand:-rotate-[10deg] group-hover/brand:-translate-y-0.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.65)]"
             fill="none"
           >
             <defs>
@@ -161,7 +170,7 @@ export function BrandLogo({
       </span>
 
       {!compact && (
-        <span className="font-display text-[19px] font-bold tracking-tight leading-none text-[#F3F4F6]">
+        <span className="font-display text-[18.5px] font-bold tracking-[-0.02em] leading-none text-[#F9FAFB] transition-colors duration-200 group-hover/brand:text-white">
           fivem<span className="text-[#10B981]">-</span>resolver
         </span>
       )}

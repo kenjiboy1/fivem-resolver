@@ -90,16 +90,20 @@ export function CommandPalette({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-black/75 backdrop-blur-xs"
+      className="modal-backdrop-in fixed inset-0 z-50 flex items-start justify-center pt-[12vh] px-4 bg-black/78 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-label="Quick search"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl bg-[#10141A] border border-[#242C38] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.65)]"
+        className="modal-pop-in relative w-full max-w-2xl rounded-2xl bg-[#0B0F14] border border-white/[0.1] overflow-hidden shadow-[0_30px_90px_rgba(0,0,0,0.78),inset_0_1px_0_rgba(255,255,255,0.08)]"
         onClick={(e) => e.stopPropagation()}
       >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-[#10B981]/55 to-transparent"
+        />
         <div className="flex items-center gap-3 px-4 h-14 border-b border-[#1E242D]">
           <Search className="w-4 h-4 text-[#64748B] shrink-0" aria-hidden="true" />
           <input
@@ -276,7 +280,7 @@ export function CommandPalette({
         </div>
 
         <div className="px-4 py-2.5 border-t border-[#1E242D] bg-[#0C0F14] flex items-center justify-between text-[11px] text-[#6B7280]">
-          <span>Search covers all {overview ? overview.totalServers.toLocaleString() : 'live'} FiveM &amp; RedM servers</span>
+          <span>Search covers all {overview ? overview.totalServers.toLocaleString() : 'live'} FiveM servers</span>
           <span className="font-mono">Esc to close</span>
         </div>
       </div>

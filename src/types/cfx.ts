@@ -84,6 +84,11 @@ export interface MasterServerSummary {
   tags: string[];
   iconUrl: string | null;
   framework: string;
+  previousClients?: number | null;
+  deltaPlayers?: number | null;
+  deltaPct?: number | null;
+  history?: number[];
+  snapshotSince?: string | null;
 }
 
 export interface GlobalCountryStat {

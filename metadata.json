@@ -1,6 +1,6 @@
 {
   "name": "cfx-resolver",
-  "description": "Live FiveM and RedM server resolver, endpoint inspector, player tracker, and resource intelligence tool.",
+  "description": "Live FiveM server resolver, endpoint inspector, player tracker, and resource intelligence tool.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

@@ -23,8 +23,10 @@ import {
   Loader2,
   RefreshCw,
   Search,
+  Shuffle,
   SlidersHorizontal,
   Snowflake,
+  TrendingUp,
   X,
 } from 'lucide-react';
 import type {
@@ -46,6 +48,7 @@ import { DottedGlobe } from './components/DottedGlobe.tsx';
 import { ServerDossier } from './components/ServerDossier.tsx';
 import { ResourceLookupModal } from './components/ResourceLookupModal.tsx';
 import { CompareModal } from './components/CompareModal.tsx';
+import { RisingServersModal } from './components/RisingServersModal.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { ServerIcon } from './components/ServerIcon.tsx';
 import { BrandLogo, LensIcon } from './components/BrandLogo.tsx';
@@ -99,6 +102,8 @@ export default function App() {
   const [history, setHistory] = useState<ResolvedServer[]>(() => loadStoredServers());
   const [bookmarks, setBookmarks] = useState<string[]>(() => loadBookmarks());
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
+  const [copiedEndpoint, setCopiedEndpoint] = useState<string | null>(null);
+  const [trayTab, setTrayTab] = useState<'recent' | 'saved'>('recent');
 
   // Global live Cfx.re master server list
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
@@ -111,20 +116,38 @@ export default function App() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<'cfx' | 'players' | 'upvotes' | 'name'>('cfx');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
-  const [gameFilter, setGameFilter] = useState<'all' | 'FiveM' | 'RedM'>('all');
   const [frameworkFilter, setFrameworkFilter] = useState<string>('all');
   const [listTab, setListTab] = useState<'all' | 'saved'>('all');
   const [page, setPage] = useState(1);
 
-  // Sticky header elevation state
+  // Sticky header elevation, compact island morph, scroll progress & magnetic nav highlight
   const [scrolled, setScrolled] = useState(false);
+  const [scrolledPastHero, setScrolledPastHero] = useState(false);
+  const [inDirectory, setInDirectory] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [navPill, setNavPill] = useState<{ left: number; width: number; visible: boolean }>({
+    left: 0,
+    width: 0,
+    visible: false,
+  });
 
   // On-demand modals (clean header without category tabs)
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [batchResults, setBatchResults] = useState<BatchResultItem[] | null>(null);
   const [resourcesOpen, setResourcesOpen] = useState(false);
   const [compareOpen, setCompareOpen] = useState(false);
+  const [risingOpen, setRisingOpen] = useState(false);
   const [compareSeed, setCompareSeed] = useState<ResolvedServer | null>(null);
+  const [bootStage, setBootStage] = useState<'loading' | 'exiting' | 'done'>('loading');
+
+  useEffect(() => {
+    const t1 = window.setTimeout(() => setBootStage('exiting'), 560);
+    const t2 = window.setTimeout(() => setBootStage('done'), 1000);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
+  }, []);
   const [winterMode, setWinterMode] = useState<boolean>(() => {
     try {
       const saved = window.localStorage.getItem('fivem_resolver_winter');
@@ -144,6 +167,15 @@ export default function App() {
 
   const browserSectionRef = useRef<HTMLElement>(null);
   const heroBoxRef = useRef<HTMLDivElement>(null);
+  const navTrackRef = useRef<HTMLElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+
+  const handleDockPointerMove = useCallback((e: React.PointerEvent<HTMLElement>) => {
+    const el = e.currentTarget;
+    const rect = el.getBoundingClientRect();
+    el.style.setProperty('--hx', `${e.clientX - rect.left}px`);
+    el.style.setProperty('--hy', `${e.clientY - rect.top}px`);
+  }, []);
 
   useEffect(() => {
     saveStoredServers(history);
@@ -165,11 +197,37 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Subtle sticky header surface on scroll
+  // Smooth sticky header surface & scroll progress indicator
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    let rafId = 0;
+    const updateScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 20);
+      setScrolledPastHero(y > 240);
+      const dirEl = browserSectionRef.current;
+      if (dirEl) {
+        const top = dirEl.getBoundingClientRect().top;
+        setInDirectory(top <= 160);
+      } else {
+        setInDirectory(false);
+      }
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(maxScroll > 0 ? Math.min(1, Math.max(0, y / maxScroll)) : 0);
+      rafId = 0;
+    };
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(updateScroll);
+      }
+    };
+    updateScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
+    window.addEventListener('resize', onScroll, { passive: true });
+    return () => {
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', onScroll);
+    };
   }, []);
 
   // Close hero autocomplete when clicking outside
@@ -252,7 +310,7 @@ export default function App() {
         limit: String(PAGE_SIZE),
         sort: sortOrder,
         country: countryFilter,
-        game: gameFilter,
+        game: 'FiveM',
         framework: frameworkFilter,
       });
       if (debouncedQuery) params.set('q', debouncedQuery);
@@ -264,7 +322,7 @@ export default function App() {
     } finally {
       setListLoading(false);
     }
-  }, [page, sortOrder, countryFilter, gameFilter, frameworkFilter, debouncedQuery]);
+  }, [page, sortOrder, countryFilter, frameworkFilter, debouncedQuery]);
 
   useEffect(() => {
     void fetchOverview();
@@ -353,38 +411,46 @@ export default function App() {
 
   const performBatchResolve = useCallback(
     async (inputs: string[]) => {
-      if (inputs.length > 10) {
-        setError('Search up to 10 server codes, links, or IPs at once.');
-        return;
-      }
-
       setLoadingResolve(true);
       setError(null);
       setHeroOpen(false);
       setBatchResults(null);
       setActiveServer(null);
 
+      const collected: BatchResultItem[] = [];
+      const chunkSize = 10;
+
       try {
-        const res = await fetch(apiUrl('/api/batch'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ inputs }),
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          setError(typeof data?.error === 'string' ? data.error : 'Unable to resolve servers.');
-          return;
-        }
-        const items = Array.isArray(data?.results) ? (data.results as BatchResultItem[]) : [];
-        setBatchResults(items);
-        const okServers = items
-          .filter((i): i is BatchResultItem & { server: ResolvedServer } => i.ok && Boolean(i.server))
-          .map((i) => i.server);
-        if (okServers.length > 0) {
-          upsertMany(okServers);
+        for (let i = 0; i < inputs.length; i += chunkSize) {
+          const chunk = inputs.slice(i, i + chunkSize);
+          const res = await fetch(apiUrl('/api/batch'), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ inputs: chunk }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            if (collected.length === 0) {
+              setError(typeof data?.error === 'string' ? data.error : 'Unable to resolve servers.');
+              return;
+            }
+            break;
+          }
+          const items = Array.isArray(data?.results) ? (data.results as BatchResultItem[]) : [];
+          collected.push(...items);
+          setBatchResults([...collected]);
+
+          const okServers = items
+            .filter((item): item is BatchResultItem & { server: ResolvedServer } => item.ok && Boolean(item.server))
+            .map((item) => item.server);
+          if (okServers.length > 0) {
+            upsertMany(okServers);
+          }
         }
       } catch {
-        setError('Could not reach the resolver backend. Please try again.');
+        if (collected.length === 0) {
+          setError('Could not reach the resolver backend. Please try again.');
+        }
       } finally {
         setLoadingResolve(false);
       }
@@ -492,6 +558,37 @@ export default function App() {
     }, 1600);
   };
 
+  const handleCopyEndpoint = async (endpoint: string) => {
+    try {
+      await navigator.clipboard.writeText(endpoint);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = endpoint;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      ta.remove();
+    }
+    setCopiedEndpoint(endpoint);
+    window.setTimeout(() => {
+      setCopiedEndpoint((curr) => (curr === endpoint ? null : curr));
+    }, 1600);
+  };
+
+  const handleRandomServer = () => {
+    const pool = [
+      ...(overview?.topServers || []),
+      ...(listData?.items || []),
+    ];
+    if (pool.length === 0) return;
+    const pick = pool[Math.floor(Math.random() * pool.length)];
+    if (pick?.code) {
+      handleInspectCode(pick.code);
+    }
+  };
+
   const handleOpenCompare = (srv?: ResolvedServer) => {
     setCompareSeed(srv || activeServer || null);
     setCompareOpen(true);
@@ -536,7 +633,7 @@ export default function App() {
       const q = debouncedQuery.toLowerCase();
       return savedServers
         .filter((s) => {
-          if (gameFilter !== 'all' && s.game !== gameFilter) return false;
+          if (s.game !== 'FiveM') return false;
           if (countryFilter !== 'ALL' && s.network?.countryCode?.toUpperCase() !== countryFilter)
             return false;
           if (
@@ -550,7 +647,7 @@ export default function App() {
           code: s.code,
           hostname: s.hostnameClean,
           projectName: s.projectName,
-          game: s.game,
+          game: 'FiveM',
           clients: s.clients,
           maxClients: s.maxClients,
           upvotePower: s.upvotePower || 0,
@@ -562,11 +659,11 @@ export default function App() {
           gameBuild: s.gameBuild,
           tags: s.tags,
           iconUrl: s.iconUrl,
-          framework: s.game === 'RedM' ? 'RedM' : 'FiveM',
+          framework: 'FiveM',
         }));
     }
-    return listData?.items || [];
-  }, [listTab, savedServers, debouncedQuery, gameFilter, countryFilter, listData]);
+    return (listData?.items || []).filter((s) => s.game === 'FiveM');
+  }, [listTab, savedServers, debouncedQuery, countryFilter, listData]);
 
   const totalCount = listTab === 'saved' ? visibleRows.length : listData?.total || 0;
   const currentPage = listTab === 'saved' ? 1 : listData?.page || 1;
@@ -575,7 +672,6 @@ export default function App() {
   const hasActiveFilters =
     Boolean(debouncedQuery) ||
     countryFilter !== 'ALL' ||
-    gameFilter !== 'all' ||
     frameworkFilter !== 'all';
 
   const topSixServers = overview?.topServers.slice(0, 6) || [];
@@ -597,36 +693,288 @@ export default function App() {
     >
       <FestiveLayer enabled={winterMode} />
 
-      {/* Minimal Sticky Header — no category tabs in center */}
-      <header
-        className={`sticky top-0 z-40 transition-colors duration-200 ${winterMode ? 'h-20 pt-3' : 'h-16'} ${
-          scrolled
-            ? 'bg-[#080A0D]/90 backdrop-blur-md border-b border-[#1D242E]'
-            : 'bg-transparent border-b border-transparent'
-        }`}
-      >
-        <div className="h-full px-4 sm:px-8 max-w-7xl mx-auto flex items-center justify-between gap-4">
-          <button
-            type="button"
-            onClick={handleBackHome}
-            aria-label="fivem-resolver home"
-            className="inline-flex items-center whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] rounded-lg"
-          >
-            <BrandLogo festive={winterMode} />
-          </button>
-
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              onClick={() => setPaletteOpen(true)}
-              className="inline-flex items-center gap-2 px-3 py-1.5 text-xs text-[#9CA3AF] hover:text-[#F3F4F6] bg-[#10141A]/90 hover:bg-[#161C24] border border-[#1E242D] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Search className="w-3.5 h-3.5" aria-hidden="true" />
-              <span className="hidden sm:inline">Quick search</span>
-              <span className="hidden sm:inline font-mono text-[10px] text-[#6B7280] ml-1">⌘K</span>
-            </button>
+      {/* Sleek animated load-in curtain on page load / refresh */}
+      {bootStage !== 'done' && (
+        <div
+          aria-hidden="true"
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-[#06080B] pointer-events-none ${
+            bootStage === 'exiting' ? 'boot-curtain-exit' : ''
+          }`}
+        >
+          <div className="relative boot-logo-in flex flex-col items-center gap-3">
+            <div className="absolute -inset-10 rounded-full bg-[#10B981]/12 blur-3xl pointer-events-none" />
+            <BrandLogo size={46} festive={winterMode} />
+            <p className="relative text-xs font-mono tracking-wide text-[#6B7280]">
+              Connecting to live Cfx.re directory
+            </p>
+          </div>
+          <div className="w-44 h-[2px] rounded-full bg-white/[0.08] overflow-hidden">
+            <div className="boot-bar-fill h-full w-full bg-gradient-to-r from-[#059669] via-[#10B981] to-[#6EE7B7]" />
           </div>
         </div>
+      )}
+
+      {/* Dynamic Island Morphing Top Bar — airy & open at top, sculpted spotlight glass dock on scroll */}
+      <header
+        className={`sticky top-0 z-40 px-3 sm:px-6 transition-[padding] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] pointer-events-none ${
+          winterMode
+            ? scrolled
+              ? 'pt-6 pb-2'
+              : 'pt-7 pb-1'
+            : scrolled
+              ? 'pt-3 pb-2'
+              : 'pt-3.5 pb-1'
+        }`}
+      >
+        {(() => {
+          const isIsland = !activeServer && scrolledPastHero;
+          const openSaved = () => {
+            setListTab('saved');
+            setPage(1);
+            scrollToBrowser();
+          };
+          const navItems = [
+            {
+              key: 'directory',
+              label: 'Directory',
+              icon: Globe,
+              active: !activeServer && inDirectory && !risingOpen && !resourcesOpen && !compareOpen,
+              onClick: scrollToBrowser,
+            },
+            {
+              key: 'rising',
+              label: 'Rising',
+              icon: TrendingUp,
+              active: risingOpen,
+              onClick: () => setRisingOpen(true),
+            },
+            {
+              key: 'scripts',
+              label: 'Scripts',
+              icon: Layers,
+              active: resourcesOpen,
+              onClick: () => setResourcesOpen(true),
+            },
+            {
+              key: 'compare',
+              label: 'Compare',
+              icon: SlidersHorizontal,
+              active: compareOpen,
+              onClick: () => handleOpenCompare(),
+            },
+          ];
+
+          return (
+            <div
+              ref={dockRef}
+              onPointerMove={handleDockPointerMove}
+              className={`topbar-dock-enter pointer-events-auto mx-auto transition-[max-width,height,padding,background-color,border-color,border-radius,box-shadow,backdrop-filter] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] flex items-center justify-between gap-3 ${
+                isIsland
+                  ? winterMode
+                    ? 'dock-glass max-w-[780px] h-[54px] px-2.5 sm:px-3.5 rounded-full bg-[#090E11]/86 backdrop-blur-2xl border border-[#1E3B33]/85 shadow-[0_20px_54px_rgba(0,0,0,0.68),0_0_0_1px_rgba(16,185,129,0.06),inset_0_1px_0_rgba(110,231,183,0.16)]'
+                    : 'dock-glass max-w-[780px] h-[54px] px-2.5 sm:px-3.5 rounded-full bg-[#080B10]/86 backdrop-blur-2xl border border-white/[0.11] shadow-[0_20px_54px_rgba(0,0,0,0.68),0_0_0_1px_rgba(255,255,255,0.03),inset_0_1px_0_rgba(255,255,255,0.12)]'
+                  : scrolled
+                    ? 'dock-glass max-w-6xl h-[56px] px-3 sm:px-5 rounded-full bg-[#080C10]/80 backdrop-blur-2xl border border-white/[0.09] shadow-[0_16px_46px_rgba(0,0,0,0.52),inset_0_1px_0_rgba(255,255,255,0.1)]'
+                    : 'max-w-7xl h-[58px] px-1 sm:px-2 rounded-full bg-transparent border border-transparent'
+              }`}
+            >
+              {/* Zone 1: Brand mark (collapses smoothly to compact FR emblem inside the scrolled island) */}
+              <div className={`relative z-10 flex items-center min-w-0 ${isIsland ? 'shrink-0' : 'md:flex-1'}`}>
+                <button
+                  type="button"
+                  onClick={handleBackHome}
+                  aria-label="fivem-resolver home"
+                  className={`inline-flex items-center whitespace-nowrap shrink-0 cursor-pointer rounded-full transition-all duration-200 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] ${
+                    isIsland ? 'p-1 hover:bg-white/[0.06]' : 'py-1 pr-1'
+                  }`}
+                >
+                  <BrandLogo compact={isIsland} size={34} festive={winterMode} />
+                </button>
+              </div>
+
+              {/* Zone 2: Center — Sculpted glass nav pill (at top) morphs into live command search bar (on scroll) */}
+              <div className="relative z-10 hidden md:flex items-center justify-center shrink-0">
+                {!isIsland ? (
+                  <nav
+                    ref={navTrackRef}
+                    aria-label="Primary"
+                    onPointerMove={handleDockPointerMove}
+                    onMouseLeave={() => setNavPill((p) => ({ ...p, visible: false }))}
+                    className={`dock-glass relative flex items-center gap-0.5 p-1 rounded-full border transition-colors duration-300 ${
+                      scrolled
+                        ? 'bg-transparent border-transparent'
+                        : winterMode
+                          ? 'bg-[#0B1114]/65 border-white/[0.09] backdrop-blur-xl shadow-[0_10px_30px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                          : 'bg-[#0B0F14]/65 border-white/[0.09] backdrop-blur-xl shadow-[0_10px_30px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.08)]'
+                    }`}
+                  >
+                    {/* Magnetic sliding frosted highlight pill */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-0 top-1 bottom-1 rounded-full bg-white/[0.08] border border-white/[0.11] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-[transform,width,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)]"
+                      style={{
+                        transform: `translateX(${navPill.left}px)`,
+                        width: `${navPill.width}px`,
+                        opacity: navPill.visible ? 1 : 0,
+                      }}
+                    />
+                    {navItems.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onMouseEnter={(e) => {
+                            const el = e.currentTarget;
+                            setNavPill({
+                              left: el.offsetLeft,
+                              width: el.offsetWidth,
+                              visible: true,
+                            });
+                          }}
+                          onFocus={(e) => {
+                            const el = e.currentTarget;
+                            setNavPill({
+                              left: el.offsetLeft,
+                              width: el.offsetWidth,
+                              visible: true,
+                            });
+                          }}
+                          onClick={item.onClick}
+                          className={`group/nav relative z-10 inline-flex items-center gap-1.5 px-3.5 py-1.5 text-[13px] font-medium rounded-full transition-colors duration-150 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] ${
+                            item.active
+                              ? 'text-white'
+                              : 'text-[#9DA7B4] hover:text-[#F9FAFB]'
+                          }`}
+                        >
+                          <Icon
+                            className={`w-3.5 h-3.5 transition-all duration-200 ${
+                              item.active
+                                ? 'text-[#34D399]'
+                                : 'text-[#6E7886] group-hover/nav:text-[#34D399] group-hover/nav:scale-110'
+                            }`}
+                            aria-hidden="true"
+                          />
+                          <span>{item.label}</span>
+                          {item.active && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute bottom-[3px] left-1/2 -translate-x-1/2 w-4 h-[1.5px] rounded-full bg-gradient-to-r from-transparent via-[#34D399] to-transparent"
+                            />
+                          )}
+                        </button>
+                      );
+                    })}
+                  </nav>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setPaletteOpen(true)}
+                    className="dock-sheen group/isearch w-[330px] lg:w-[370px] h-9 px-3.5 inline-flex items-center justify-between gap-3 rounded-full bg-white/[0.045] hover:bg-white/[0.08] border border-white/[0.09] hover:border-[#10B981]/50 text-xs text-[#909AA8] hover:text-[#F3F4F6] transition-all duration-200 active:scale-[0.985] whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+                  >
+                    <span className="inline-flex items-center gap-2 min-w-0">
+                      <Search
+                        className="w-3.5 h-3.5 text-[#34D399] shrink-0 transition-transform duration-200 group-hover/isearch:scale-110"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">Search servers, codes, or IP...</span>
+                    </span>
+                    <kbd className="inline-flex items-center px-1.5 py-0.5 rounded-full bg-white/[0.07] border border-white/[0.08] font-mono text-[10px] leading-none text-[#A3ADB9] group-hover/isearch:text-[#6EE7B7] group-hover/isearch:border-[#10B981]/35 transition-colors shrink-0">
+                      ⌘K
+                    </kbd>
+                  </button>
+                )}
+              </div>
+
+              {/* Zone 3: Right — Crisp command trigger, saved shortcut, compact island tools & winter switch */}
+              <div className={`relative z-10 flex items-center justify-end gap-1.5 shrink-0 ${isIsland ? '' : 'md:flex-1'}`}>
+                {isIsland ? (
+                  <>
+                    <div className="hidden md:flex items-center gap-1">
+                      {[
+                        { label: 'Rising', icon: TrendingUp, active: risingOpen, onClick: () => setRisingOpen(true) },
+                        { label: 'Scripts', icon: Layers, active: resourcesOpen, onClick: () => setResourcesOpen(true) },
+                        { label: 'Compare', icon: SlidersHorizontal, active: compareOpen, onClick: () => handleOpenCompare() },
+                      ].map((tool) => {
+                        const Icon = tool.icon;
+                        return (
+                          <button
+                            key={tool.label}
+                            type="button"
+                            onClick={tool.onClick}
+                            aria-label={tool.label}
+                            className={`group/tip relative inline-flex items-center justify-center w-8.5 h-8.5 rounded-full transition-all duration-200 active:scale-[0.92] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] ${
+                              tool.active
+                                ? 'bg-[#10B981]/15 text-[#34D399]'
+                                : 'text-[#9DA7B4] hover:text-white hover:bg-white/[0.08]'
+                            }`}
+                          >
+                            <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span className="dock-tip absolute top-full mt-2 px-2 py-1 rounded-md bg-[#0E1318]/95 border border-white/[0.1] text-[11px] font-medium text-[#E5E7EB] whitespace-nowrap shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+                              {tool.label}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Mobile search icon inside island */}
+                    <button
+                      type="button"
+                      onClick={() => setPaletteOpen(true)}
+                      aria-label="Quick search"
+                      className="md:hidden inline-flex items-center justify-center w-8.5 h-8.5 rounded-full bg-white/[0.06] border border-white/[0.1] text-[#D1D5DB] hover:text-white transition-all duration-200 active:scale-[0.92] cursor-pointer"
+                    >
+                      <Search className="w-3.5 h-3.5" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={handleRandomServer}
+                    disabled={!overview?.topServers.length && !listData?.items.length}
+                    aria-label="Inspect random live server"
+                    className="dock-sheen group/rand inline-flex items-center gap-2 h-9 px-3 sm:px-3.5 text-xs font-medium text-[#D1D5DB] hover:text-white bg-[#0E1318]/75 hover:bg-[#141B22] border border-white/[0.1] hover:border-[#10B981]/45 rounded-full shadow-[0_8px_24px_rgba(0,0,0,0.28),inset_0_1px_0_rgba(255,255,255,0.08)] hover:shadow-[0_0_24px_rgba(16,185,129,0.18)] transition-all duration-200 active:scale-[0.96] disabled:opacity-45 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+                  >
+                    <Shuffle
+                      className="w-3.5 h-3.5 text-[#9CA3AF] group-hover/rand:text-[#34D399] transition-transform duration-300 group-hover/rand:rotate-180"
+                      aria-hidden="true"
+                    />
+                    <span className="hidden sm:inline">Random</span>
+                  </button>
+                )}
+
+                {bookmarks.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={openSaved}
+                    aria-label={`Saved servers (${bookmarks.length})`}
+                    className="group/tip relative inline-flex items-center justify-center gap-1 h-8.5 px-2.5 rounded-full bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.09] hover:border-[#10B981]/40 text-xs font-mono text-[#A1AAB6] hover:text-[#6EE7B7] transition-all duration-200 active:scale-[0.94] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981]"
+                  >
+                    <Bookmark className="w-3.5 h-3.5 text-[#10B981]" fill="currentColor" aria-hidden="true" />
+                    <span className="tabular-nums text-[11px]">{bookmarks.length}</span>
+                    <span className="dock-tip absolute top-full right-0 mt-2 px-2 py-1 rounded-md bg-[#0E1318]/95 border border-white/[0.1] font-sans text-[11px] font-medium text-[#E5E7EB] whitespace-nowrap shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+                      Saved
+                    </span>
+                  </button>
+                )}
+              </div>
+
+              {/* Subtle clipped scroll-progress hairline inside the pill bottom edge */}
+              {scrolled && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute bottom-0 inset-x-5 h-[1.5px] overflow-hidden rounded-full"
+                >
+                  <div
+                    className="h-full w-full origin-left bg-gradient-to-r from-[#059669] via-[#10B981] to-[#6EE7B7]"
+                    style={{ transform: `scaleX(${scrollProgress})` }}
+                  />
+                </div>
+              )}
+            </div>
+          );
+        })()}
       </header>
 
       <main className="relative z-10 flex-1 w-full max-w-7xl mx-auto px-4 sm:px-8 pb-16">
@@ -706,7 +1054,7 @@ export default function App() {
         ) : (
           <div className="space-y-10">
             {/* Centered Editorial Command Hero */}
-            <section className="pt-8 sm:pt-14 pb-3 max-w-3xl mx-auto text-center space-y-6 relative z-10">
+            <section className="rise-in rise-delay-1 pt-8 sm:pt-14 pb-3 max-w-3xl mx-auto text-center space-y-6 relative z-10">
               <div className="space-y-3.5 relative">
                 {winterMode && (
                   <svg
@@ -726,7 +1074,7 @@ export default function App() {
                   }`}
                   style={{ fontSize: 'clamp(2.4rem, 4.9vw, 3.75rem)', textWrap: 'balance' }}
                 >
-                  FiveM &amp; RedM server lookup
+                  FiveM server lookup
                 </h1>
                 <p className="text-[15px] sm:text-base text-[#9CA3AF] leading-relaxed max-w-xl mx-auto">
                   Direct endpoints, hosting details, active players, and full resource lists across
@@ -918,19 +1266,6 @@ export default function App() {
                   <span aria-hidden="true">·</span>
                   <button
                     type="button"
-                    onClick={() => {
-                      setGameFilter('RedM');
-                      setListTab('all');
-                      setPage(1);
-                      scrollToBrowser();
-                    }}
-                    className="text-[#9CA3AF] hover:text-[#34D399] transition-colors cursor-pointer"
-                  >
-                    RedM
-                  </button>
-                  <span aria-hidden="true">·</span>
-                  <button
-                    type="button"
                     onClick={() => handleFilterFramework('QBCore')}
                     className="text-[#9CA3AF] hover:text-[#34D399] transition-colors cursor-pointer"
                   >
@@ -1047,7 +1382,7 @@ export default function App() {
             </section>
 
             {/* 7 / 5 Asymmetric Live Workspace */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch relative z-10">
+            <section className="rise-in rise-delay-2 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch relative z-10">
               {/* Left: Top 6 Live Servers Leaderboard */}
               <div
                 className={`lg:col-span-7 rounded-2xl border flex flex-col overflow-hidden relative ${
@@ -1114,12 +1449,22 @@ export default function App() {
                           6,
                           Math.round((srv.clients / maxLeaderboardPlayers) * 100)
                         );
+                        const copyTarget = srv.endpoint || null;
+                        const isEpCopied = Boolean(copyTarget && copiedEndpoint === copyTarget);
+                        const isCmdCopied = copiedCode === srv.code;
                         return (
-                          <button
+                          <div
                             key={srv.code}
-                            type="button"
                             onClick={() => handleInspectCode(srv.code)}
-                            className="w-full px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[#171E28]/80 transition-colors text-left cursor-pointer group"
+                            role="button"
+                            tabIndex={0}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                handleInspectCode(srv.code);
+                              }
+                            }}
+                            className="w-full px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-[#141D22]/85 transition-colors text-left cursor-pointer group focus-visible:outline-none focus-visible:bg-[#141D22]"
                           >
                             <div className="flex items-center gap-3 min-w-0 flex-1">
                               <span
@@ -1156,7 +1501,7 @@ export default function App() {
                                       <span className="hidden sm:inline" aria-hidden="true">
                                         ·
                                       </span>
-                                      <span className="hidden sm:inline truncate">
+                                      <span className="hidden sm:inline truncate text-[#8B95A5]">
                                         {srv.endpoint}
                                       </span>
                                     </>
@@ -1165,24 +1510,51 @@ export default function App() {
                               </div>
                             </div>
 
-                            <div className="flex flex-col items-end gap-1.5 shrink-0 w-24">
-                              <span className="text-xs font-mono font-semibold text-[#F3F4F6] tabular-nums">
-                                {srv.clients.toLocaleString()}
-                              </span>
-                              <div className="w-full h-1 bg-[#1C232D] rounded-full overflow-hidden">
-                                <div
-                                  className={`h-full rounded-full ${
-                                    idx === 0
-                                      ? winterMode
-                                        ? 'bg-gradient-to-r from-[#10B981] via-[#6EE7B7] to-[#FDE68A]'
-                                        : 'bg-gradient-to-r from-[#10B981] to-[#6EE7B7]'
-                                      : 'bg-[#10B981]'
-                                  }`}
-                                  style={{ width: `${pct}%` }}
-                                />
+                            <div className="flex items-center gap-3 shrink-0">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (copyTarget) {
+                                    void handleCopyEndpoint(copyTarget);
+                                  } else {
+                                    void handleQuickCopyConnect(srv.code);
+                                  }
+                                }}
+                                aria-label={copyTarget ? `Copy ${copyTarget}` : `Copy connect command for ${srv.code}`}
+                                title={copyTarget ? 'Copy IP:Port' : 'Copy F8 connect'}
+                                className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 hidden sm:inline-flex items-center justify-center w-7 h-7 rounded-lg bg-white/[0.04] hover:bg-[#10B981]/15 border border-white/[0.08] hover:border-[#10B981]/40 text-[#9CA3AF] hover:text-[#34D399] transition-all cursor-pointer"
+                              >
+                                {isEpCopied || isCmdCopied ? (
+                                  <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                                )}
+                              </button>
+                              <div className="flex flex-col items-end gap-1.5 w-24">
+                                <span className="text-xs font-mono font-semibold text-[#F3F4F6] tabular-nums">
+                                  {srv.clients.toLocaleString()}
+                                  {srv.maxClients > 0 && (
+                                    <span className="font-normal text-[#6B7280]">
+                                      /{srv.maxClients.toLocaleString()}
+                                    </span>
+                                  )}
+                                </span>
+                                <div className="w-full h-1 bg-[#1C232D] rounded-full overflow-hidden">
+                                  <div
+                                    className={`h-full rounded-full ${
+                                      idx === 0
+                                        ? winterMode
+                                          ? 'bg-gradient-to-r from-[#10B981] via-[#6EE7B7] to-[#FDE68A]'
+                                          : 'bg-gradient-to-r from-[#10B981] to-[#6EE7B7]'
+                                        : 'bg-[#10B981]'
+                                    }`}
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
                               </div>
                             </div>
-                          </button>
+                          </div>
                         );
                       })}
                 </div>
@@ -1199,9 +1571,17 @@ export default function App() {
             </section>
 
             {/* 3-Column Insights Row */}
-            <section className="grid grid-cols-1 md:grid-cols-3 gap-5 relative z-10">
+            <section className="rise-in rise-delay-3 grid grid-cols-1 md:grid-cols-3 gap-5 relative z-10">
               {/* Column 1: Framework Distribution */}
-              <div className="glass-panel rounded-2xl border border-[#1E2530] p-5 flex flex-col justify-between gap-4">
+              <div
+                className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 relative overflow-hidden transition-colors duration-200 hover:border-[#243B34] ${
+                  winterMode ? 'christmas-panel border-[#243033]' : 'glass-panel border-[#1E2530]'
+                }`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent"
+                />
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-[#F3F4F6]">Framework distribution</h2>
                   {frameworkFilter !== 'all' && (
@@ -1261,7 +1641,15 @@ export default function App() {
               </div>
 
               {/* Column 2: Most Active Regions */}
-              <div className="glass-panel rounded-2xl border border-[#1E2530] p-5 flex flex-col justify-between gap-4">
+              <div
+                className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 relative overflow-hidden transition-colors duration-200 hover:border-[#243B34] ${
+                  winterMode ? 'christmas-panel border-[#243033]' : 'glass-panel border-[#1E2530]'
+                }`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent"
+                />
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-[#F3F4F6]">Most active regions</h2>
                   {countryFilter !== 'ALL' && (
@@ -1325,10 +1713,17 @@ export default function App() {
               </div>
 
               {/* Column 3: Popular Server Tags */}
-              <div className="glass-panel rounded-2xl border border-[#1E2530] p-5 flex flex-col justify-between gap-4">
+              <div
+                className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 relative overflow-hidden transition-colors duration-200 hover:border-[#243B34] ${
+                  winterMode ? 'christmas-panel border-[#243033]' : 'glass-panel border-[#1E2530]'
+                }`}
+              >
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent via-white/15 to-transparent"
+                />
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="text-sm font-semibold text-[#F3F4F6]">Popular server tags</h2>
-                  <span className="text-[11px] text-[#6B7280]">Click to filter</span>
                 </div>
                 {popularTags.length === 0 ? (
                   <p className="text-xs text-[#6B7280]">Loading live tags...</p>
@@ -1339,7 +1734,7 @@ export default function App() {
                         key={item.name}
                         type="button"
                         onClick={() => handleFilterTag(item.name)}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0C0F14] border border-[#1E242D] hover:border-[#10B981]/50 text-xs transition-colors cursor-pointer group"
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#0B0F14]/90 border border-[#1E242D] hover:border-[#10B981]/45 hover:bg-[#10181C] text-xs transition-colors cursor-pointer group"
                       >
                         <span className="font-mono text-[#D1D5DB] group-hover:text-white truncate">
                           {item.name}
@@ -1354,58 +1749,112 @@ export default function App() {
               </div>
             </section>
 
-            {/* Recently Inspected Strip */}
-            {history.length > 0 && (
-              <section className="space-y-3">
-                <div className="flex items-center justify-between gap-4">
-                  <div className="flex items-center gap-2 text-xs font-medium text-[#9CA3AF]">
-                    <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Recently inspected</span>
+            {/* Quick Recent & Saved Dock */}
+            {(history.length > 0 || savedServers.length > 0) && (() => {
+              const showSaved = trayTab === 'saved' && savedServers.length > 0;
+              const trayItems = showSaved ? savedServers.slice(0, 8) : history.slice(0, 8);
+              return (
+                <section className="space-y-3 relative z-10">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex items-center gap-1 p-0.5 rounded-lg bg-[#0D1217] border border-white/[0.07]">
+                      <button
+                        type="button"
+                        onClick={() => setTrayTab('recent')}
+                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                          !showSaved
+                            ? 'bg-white/[0.08] text-white'
+                            : 'text-[#8B95A5] hover:text-[#E5E7EB]'
+                        }`}
+                      >
+                        <Clock className="w-3 h-3" aria-hidden="true" />
+                        <span>Recent</span>
+                      </button>
+                      {savedServers.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setTrayTab('saved')}
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                            showSaved
+                              ? 'bg-[#10B981]/15 text-[#6EE7B7]'
+                              : 'text-[#8B95A5] hover:text-[#E5E7EB]'
+                          }`}
+                        >
+                          <Bookmark className="w-3 h-3" aria-hidden="true" />
+                          <span>Saved ({savedServers.length})</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-4 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setResourcesOpen(true)}
-                      className="text-[#9CA3AF] hover:text-[#34D399] transition-colors cursor-pointer"
-                    >
-                      Indexed scripts
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleOpenCompare()}
-                      className="text-[#9CA3AF] hover:text-[#34D399] transition-colors cursor-pointer"
-                    >
-                      Compare servers
-                    </button>
+                  <div className="flex items-center gap-3 overflow-x-auto pb-1">
+                    {trayItems.map((srv) => {
+                      const ep = srv.network?.endpoint || srv.endpoints[0] || null;
+                      const isCopied = copiedEndpoint === ep || copiedCode === srv.code;
+                      return (
+                        <div
+                          key={srv.code}
+                          onClick={() => handleSelectResolved(srv)}
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              handleSelectResolved(srv);
+                            }
+                          }}
+                          className="group/card flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-xl bg-[#0E1319]/90 border border-[#1E2530] hover:border-[#10B981]/40 transition-colors min-w-[248px] max-w-[280px] shrink-0 text-left cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <ServerIcon src={srv.iconUrl} name={srv.hostnameClean} size="md" />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-[#F3F4F6] group-hover/card:text-white truncate">
+                                {srv.hostnameClean}
+                              </p>
+                              <p className="mt-0.5 text-[11px] text-[#6B7280] font-mono flex items-center gap-1.5 truncate">
+                                {srv.network?.countryCode && (
+                                  <CountryFlag iso2={srv.network.countryCode} size="xs" />
+                                )}
+                                <span className="truncate">{ep || srv.code}</span>
+                              </p>
+                              <p className="text-[11px] text-[#6B7280] tabular-nums">
+                                <span className="text-[#34D399] font-mono">
+                                  {srv.clients.toLocaleString()}
+                                </span>{' '}
+                                online · {formatRelativeTime(srv.resolvedAt)}
+                              </p>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              if (ep) {
+                                void handleCopyEndpoint(ep);
+                              } else {
+                                void handleQuickCopyConnect(srv.code);
+                              }
+                            }}
+                            aria-label={ep ? `Copy ${ep}` : `Copy connect command for ${srv.code}`}
+                            title={ep ? 'Copy IP:Port' : 'Copy F8 connect'}
+                            className="inline-flex items-center justify-center w-7 h-7 rounded-lg text-[#6B7280] hover:text-[#34D399] hover:bg-white/[0.06] transition-colors shrink-0 cursor-pointer"
+                          >
+                            {isCopied ? (
+                              <Check className="w-3.5 h-3.5 text-[#34D399]" aria-hidden="true" />
+                            ) : (
+                              <Copy className="w-3.5 h-3.5" aria-hidden="true" />
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
-                </div>
-                <div className="flex items-center gap-3 overflow-x-auto pb-1">
-                  {history.slice(0, 8).map((srv) => (
-                    <button
-                      key={srv.code}
-                      type="button"
-                      onClick={() => handleSelectResolved(srv)}
-                      className="flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-[#10141A] border border-[#1E242D] hover:border-[#2C3542] transition-colors min-w-[220px] max-w-[260px] shrink-0 text-left cursor-pointer"
-                    >
-                      <ServerIcon src={srv.iconUrl} name={srv.hostnameClean} size="md" />
-                      <div className="min-w-0">
-                        <p className="text-xs font-semibold text-[#F3F4F6] truncate">
-                          {srv.hostnameClean}
-                        </p>
-                        <p className="text-[11px] text-[#6B7280] mt-0.5 tabular-nums">
-                          {srv.clients.toLocaleString()} online · {formatRelativeTime(srv.resolvedAt)}
-                        </p>
-                      </div>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
+                </section>
+              );
+            })()}
 
             {/* Full Global Directory */}
             <section ref={browserSectionRef} className="space-y-4 pt-2 scroll-mt-20">
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-                <div className="lg:col-span-5 relative">
+                <div className="lg:col-span-6 relative">
                   <Search
                     className="w-4 h-4 text-[#6B7280] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
                     aria-hidden="true"
@@ -1464,77 +1913,55 @@ export default function App() {
                   </select>
                 </div>
 
-                <div className="lg:col-span-3 grid grid-cols-2 gap-2">
-                  <div className="relative">
-                    <Layers
-                      className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <select
-                      aria-label="Filter by game"
-                      value={gameFilter}
-                      onChange={(e) => {
-                        setGameFilter(e.target.value as typeof gameFilter);
-                        setPage(1);
-                      }}
-                      className="w-full h-11 pl-8 pr-2 bg-[#10141A] border border-[#1E242D] rounded-xl text-xs font-medium text-[#F3F4F6] focus:outline-none focus:border-[#10B981] cursor-pointer"
-                    >
-                      <option value="all">All games</option>
-                      <option value="FiveM">FiveM</option>
-                      <option value="RedM">RedM</option>
-                    </select>
-                  </div>
-
-                  <div className="relative">
-                    <SlidersHorizontal
-                      className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                      aria-hidden="true"
-                    />
-                    <select
-                      aria-label="Filter by framework"
-                      value={frameworkFilter}
-                      onChange={(e) => {
-                        setFrameworkFilter(e.target.value);
-                        setPage(1);
-                      }}
-                      className="w-full h-11 pl-8 pr-2 bg-[#10141A] border border-[#1E242D] rounded-xl text-xs font-medium text-[#F3F4F6] focus:outline-none focus:border-[#10B981] cursor-pointer"
-                    >
-                      <option value="all">All cores</option>
-                      <option value="qbcore">QBCore</option>
-                      <option value="esx">ESX</option>
-                      <option value="qbox">Qbox</option>
-                      <option value="vrp">vRP</option>
-                      <option value="vorp">VORP</option>
-                      <option value="rsg core">RSG Core</option>
-                    </select>
-                  </div>
+                <div className="lg:col-span-2 relative">
+                  <SlidersHorizontal
+                    className="w-3.5 h-3.5 text-[#9CA3AF] absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <select
+                    aria-label="Filter by framework"
+                    value={frameworkFilter}
+                    onChange={(e) => {
+                      setFrameworkFilter(e.target.value);
+                      setPage(1);
+                    }}
+                    className="w-full h-11 pl-9 pr-3 bg-[#10141A] border border-[#1E242D] rounded-xl text-xs font-medium text-[#F3F4F6] focus:outline-none focus:border-[#10B981] cursor-pointer"
+                  >
+                    <option value="all">All cores</option>
+                    <option value="qbcore">QBCore</option>
+                    <option value="esx">ESX</option>
+                    <option value="qbox">Qbox</option>
+                    <option value="vrp">vRP</option>
+                  </select>
                 </div>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setListTab('all')}
-                    className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                      listTab === 'all'
-                        ? 'bg-[#10B981] text-[#05140E] font-semibold'
-                        : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                    }`}
-                  >
-                    All servers
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setListTab('saved')}
-                    className={`px-3.5 py-1.5 text-xs font-medium rounded-lg transition-colors cursor-pointer ${
-                      listTab === 'saved'
-                        ? 'bg-[#10B981] text-[#05140E] font-semibold'
-                        : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
-                    }`}
-                  >
-                    Saved ({bookmarks.length})
-                  </button>
+                  <div className="inline-flex items-center p-0.5 rounded-lg bg-[#0D1217] border border-white/[0.07]">
+                    <button
+                      type="button"
+                      onClick={() => setListTab('all')}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                        listTab === 'all'
+                          ? 'bg-[#10B981]/15 text-[#6EE7B7]'
+                          : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                      }`}
+                    >
+                      All servers
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setListTab('saved')}
+                      className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer ${
+                        listTab === 'saved'
+                          ? 'bg-[#10B981]/15 text-[#6EE7B7]'
+                          : 'text-[#9CA3AF] hover:text-[#F3F4F6]'
+                      }`}
+                    >
+                      Saved ({bookmarks.length})
+                    </button>
+                  </div>
                   {hasActiveFilters && (
                     <button
                       type="button"
@@ -1542,7 +1969,6 @@ export default function App() {
                         setFilterQuery('');
                         setDebouncedQuery('');
                         setCountryFilter('ALL');
-                        setGameFilter('all');
                         setFrameworkFilter('all');
                         setPage(1);
                       }}
@@ -1577,18 +2003,22 @@ export default function App() {
               </div>
 
               {/* Paginated Table */}
-              <div className="rounded-xl border border-[#1E242D] bg-[#10141A] overflow-hidden">
+              <div
+                className={`rounded-2xl border overflow-hidden relative ${
+                  winterMode ? 'christmas-panel border-[#243033]' : 'glass-panel border-[#1E2530]'
+                }`}
+              >
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-sm">
+                  <table className="w-full min-w-[780px] lg:min-w-0 lg:table-fixed text-left border-collapse text-sm">
                     <thead>
                       <tr className="border-b border-[#1E242D] text-xs font-medium text-[#6B7280]">
                         <th className="px-4 py-3 font-medium">Server</th>
-                        <th className="px-4 py-3 font-medium">Endpoint</th>
-                        <th className="px-4 py-3 font-medium">Framework</th>
-                        <th className="px-4 py-3 font-medium">Region</th>
-                        <th className="px-4 py-3 font-medium text-right">Upvotes</th>
-                        <th className="px-4 py-3 font-medium text-right w-32">Players</th>
-                        <th className="px-4 py-3 font-medium text-right w-24">Actions</th>
+                        <th className="px-3 py-3 font-medium w-[156px]">Endpoint</th>
+                        <th className="px-3 py-3 font-medium w-[100px]">Framework</th>
+                        <th className="px-3 py-3 font-medium w-[144px]">Region</th>
+                        <th className="px-3 py-3 font-medium text-right w-[84px]">Upvotes</th>
+                        <th className="px-3 py-3 font-medium text-right w-[122px]">Players</th>
+                        <th className="px-4 py-3 font-medium text-right w-[78px]">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#1E242D]">
@@ -1624,10 +2054,10 @@ export default function App() {
                                 listLoading && listTab === 'all' ? 'opacity-60' : ''
                               }`}
                             >
-                              <td className="px-4 py-3">
-                                <div className="flex items-center gap-3 min-w-0 max-w-md">
+                              <td className="px-4 py-3 overflow-hidden">
+                                <div className="flex items-center gap-3 min-w-0">
                                   <ServerIcon src={srv.iconUrl} name={srv.hostname} size="sm" />
-                                  <div className="min-w-0">
+                                  <div className="min-w-0 flex-1">
                                     <p className="text-sm font-medium text-[#F3F4F6] group-hover:text-white truncate">
                                       {srv.hostname}
                                     </p>
@@ -1638,24 +2068,50 @@ export default function App() {
                                   </div>
                                 </div>
                               </td>
-                              <td className="px-4 py-3 font-mono text-xs text-[#D1D5DB] whitespace-nowrap tabular-nums">
-                                {srv.endpoint || 'Proxy / Hidden'}
+                              <td
+                                className="px-3 py-3 font-mono text-xs text-[#D1D5DB] whitespace-nowrap tabular-nums overflow-hidden"
+                                onClick={(e) => {
+                                  if (srv.endpoint) {
+                                    e.stopPropagation();
+                                    void handleCopyEndpoint(srv.endpoint);
+                                  }
+                                }}
+                              >
+                                {srv.endpoint ? (
+                                  <button
+                                    type="button"
+                                    title="Click to copy IP:Port"
+                                    className="inline-flex items-center gap-1.5 max-w-full hover:text-[#34D399] transition-colors cursor-pointer group/ep"
+                                  >
+                                    <span className="truncate">{srv.endpoint}</span>
+                                    {copiedEndpoint === srv.endpoint ? (
+                                      <Check className="w-3 h-3 text-[#34D399] shrink-0" aria-hidden="true" />
+                                    ) : (
+                                      <Copy
+                                        className="w-3 h-3 opacity-0 group-hover/ep:opacity-75 transition-opacity shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                  </button>
+                                ) : (
+                                  <span className="text-[#6B7280]">Proxy / Hidden</span>
+                                )}
                               </td>
-                              <td className="px-4 py-3 text-xs text-[#9CA3AF] whitespace-nowrap">
+                              <td className="px-3 py-3 text-xs text-[#9CA3AF] whitespace-nowrap truncate">
                                 {srv.framework}
                               </td>
-                              <td className="px-4 py-3 text-xs text-[#9CA3AF] whitespace-nowrap">
-                                <span className="inline-flex items-center gap-1.5">
+                              <td className="px-3 py-3 text-xs text-[#9CA3AF] whitespace-nowrap overflow-hidden">
+                                <span className="inline-flex items-center gap-1.5 max-w-full">
                                   {srv.countryCode && (
                                     <CountryFlag iso2={srv.countryCode} size="xs" />
                                   )}
-                                  <span>{srv.countryName || srv.locale || '—'}</span>
+                                  <span className="truncate">{srv.countryName || srv.locale || '—'}</span>
                                 </span>
                               </td>
-                              <td className="px-4 py-3 text-right font-mono text-xs text-[#9CA3AF] whitespace-nowrap tabular-nums">
+                              <td className="px-3 py-3 text-right font-mono text-xs text-[#9CA3AF] whitespace-nowrap tabular-nums">
                                 {srv.upvotePower > 0 ? srv.upvotePower.toLocaleString() : '—'}
                               </td>
-                              <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <td className="px-3 py-3 text-right whitespace-nowrap">
                                 <div className="inline-flex flex-col items-end gap-1">
                                   <span className="font-mono text-xs text-[#F3F4F6] tabular-nums">
                                     {srv.clients.toLocaleString()}
@@ -1761,10 +2217,17 @@ export default function App() {
       <footer className="relative z-10 border-t border-[#1A2029] py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280]">
           <span>
-            fivem-resolver is an independent tool and is not affiliated with Cfx.re, FiveM, RedM, or
+            fivem-resolver is an independent tool and is not affiliated with Cfx.re, FiveM, or
             Rockstar Games.
           </span>
           <div className="flex items-center gap-5 shrink-0">
+            <button
+              type="button"
+              onClick={() => setRisingOpen(true)}
+              className="hover:text-[#F3F4F6] cursor-pointer"
+            >
+              Rising
+            </button>
             <button
               type="button"
               onClick={() => setResourcesOpen(true)}
@@ -1808,15 +2271,26 @@ export default function App() {
         open={resourcesOpen}
         onClose={() => setResourcesOpen(false)}
         servers={history}
+        overview={overview}
         onSelectServer={handleSelectResolved}
+        onResolveServer={(code) => performResolve(code, { openDossier: false })}
       />
 
       <CompareModal
         open={compareOpen}
         onClose={() => setCompareOpen(false)}
         servers={history}
+        overview={overview}
         initialLeft={compareSeed}
         onResolveForCompare={(inp) => performResolve(inp, { openDossier: false })}
+      />
+
+      <RisingServersModal
+        open={risingOpen}
+        onClose={() => setRisingOpen(false)}
+        overview={overview}
+        winterMode={winterMode}
+        onInspectCode={handleInspectCode}
       />
     </div>
   );

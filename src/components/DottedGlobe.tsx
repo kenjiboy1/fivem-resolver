@@ -641,7 +641,7 @@ export function DottedGlobe({ countries, allCountries = [], onFilterCountry }: D
           onPointerUp={handlePointerUp}
           onPointerCancel={handlePointerLeave}
           onPointerLeave={handlePointerLeave}
-          aria-label="Interactive globe highlighting live FiveM and RedM server regions"
+          aria-label="Interactive globe highlighting live FiveM server regions"
           className={`w-full max-w-[390px] aspect-square touch-none ${
             hovered ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
           }`}

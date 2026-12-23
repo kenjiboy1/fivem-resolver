@@ -28,7 +28,6 @@ export function BrowserView({
   onRemoveServer,
 }: BrowserViewProps) {
   const [query, setQuery] = useState('');
-  const [gameFilter, setGameFilter] = useState<'All' | 'FiveM' | 'RedM'>('All');
   const [frameworkFilter, setFrameworkFilter] = useState<string>('All');
   const [onlySaved, setOnlySaved] = useState(false);
   const [sortBy, setSortBy] = useState<'players' | 'upvotes' | 'resources' | 'recent'>('recent');
@@ -54,7 +53,7 @@ export function BrowserView({
     const q = query.trim().toLowerCase();
     const list = enriched.filter(({ server, framework }) => {
       if (onlySaved && !bookmarkSet.has(server.code)) return false;
-      if (gameFilter !== 'All' && server.game !== gameFilter) return false;
+      if (server.game !== 'FiveM') return false;
       if (frameworkFilter !== 'All' && framework !== frameworkFilter) return false;
       if (q) {
         const hay = `${server.hostnameClean} ${server.code} ${server.endpoints.join(' ')} ${server.network?.country || ''} ${server.network?.isp || ''} ${framework} ${server.tags.join(' ')}`.toLowerCase();
@@ -69,7 +68,7 @@ export function BrowserView({
       if (sortBy === 'resources') return b.server.resources.length - a.server.resources.length;
       return new Date(b.server.resolvedAt).getTime() - new Date(a.server.resolvedAt).getTime();
     });
-  }, [enriched, onlySaved, bookmarkSet, gameFilter, frameworkFilter, query, sortBy]);
+  }, [enriched, onlySaved, bookmarkSet, frameworkFilter, query, sortBy]);
 
   return (
     <div className="space-y-6">
@@ -79,7 +78,7 @@ export function BrowserView({
             Server Browser
           </h1>
           <p className="text-sm text-[#94A3B8] mt-1">
-            All FiveM and RedM servers resolved in your workspace. Click any row to inspect full details.
+            All FiveM servers resolved in your workspace. Click any row to inspect full details.
           </p>
         </div>
 
@@ -146,22 +145,6 @@ export function BrowserView({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center p-1 bg-[#12161D] border border-[#1E2532] rounded-lg">
-                {(['All', 'FiveM', 'RedM'] as const).map((g) => (
-                  <button
-                    key={g}
-                    type="button"
-                    onClick={() => setGameFilter(g)}
-                    className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      gameFilter === g
-                        ? 'bg-[#1E2532] text-[#F1F5F9]'
-                        : 'text-[#94A3B8] hover:text-[#F1F5F9]'
-                    }`}
-                  >
-                    {g}
-                  </button>
-                ))}
-              </div>
 
               <button
                 type="button"

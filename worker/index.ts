@@ -377,6 +377,34 @@ function parseMasterFrame(buf: Uint8Array, start: number, end: number): MasterSe
   };
 }
 
+const workerHistoryMap = new Map<string, { t: number; c: number }[]>();
+const MAX_WORKER_HISTORY = 12;
+
+function enrichWorkerHistory(entry: MasterServerEntry) {
+  const samples = workerHistoryMap.get(entry.code) || [];
+  if (samples.length < 2) {
+    return {
+      ...entry,
+      previousClients: null,
+      deltaPlayers: null,
+      deltaPct: null,
+      history: samples.map((s) => s.c),
+      snapshotSince: null,
+    };
+  }
+  const baseline = samples[0];
+  const delta = entry.clients - baseline.c;
+  const pct = baseline.c > 0 ? Math.round((delta / baseline.c) * 100) : null;
+  return {
+    ...entry,
+    previousClients: baseline.c,
+    deltaPlayers: delta,
+    deltaPct: pct,
+    history: samples.map((s) => s.c),
+    snapshotSince: new Date(baseline.t).toISOString(),
+  };
+}
+
 // Streaming protobuf frame parser to keep Worker memory minimal
 async function fetchMasterSnapshot(): Promise<MasterSnapshot> {
   const res = await fetch('https://frontend.cfx-services.net/api/servers/streamRedir/', {
@@ -442,12 +470,11 @@ async function fetchMasterSnapshot(): Promise<MasterSnapshot> {
 
       const entry = parseMasterFrame(pending, pos + 4, pos + 4 + len);
       pos += 4 + len;
-      if (!entry) continue;
+      if (!entry || entry.game !== 'FiveM') continue;
 
       servers.push(entry);
       totalPlayers += entry.clients;
-      if (entry.game === 'RedM') redmCount += 1;
-      else fivemCount += 1;
+      fivemCount += 1;
 
       if (entry.framework !== 'Standalone') {
         frameworkCounts.set(entry.framework, (frameworkCounts.get(entry.framework) || 0) + 1);
@@ -482,6 +509,23 @@ async function fetchMasterSnapshot(): Promise<MasterSnapshot> {
       }
     }
     pending = pos > 0 ? pending.slice(pos) : pending;
+  }
+
+  const sampleNow = Date.now();
+  for (const srv of servers) {
+    if (srv.clients < 5 && !workerHistoryMap.has(srv.code)) continue;
+    let list = workerHistoryMap.get(srv.code);
+    if (!list) {
+      list = [];
+      workerHistoryMap.set(srv.code, list);
+    }
+    const last = list[list.length - 1];
+    if (!last || sampleNow - last.t >= 45_000) {
+      list.push({ t: sampleNow, c: srv.clients });
+      if (list.length > MAX_WORKER_HISTORY) list.shift();
+    } else {
+      last.c = srv.clients;
+    }
   }
 
   const byPlayers = [...servers].sort((a, b) => b.clients - a.clients);
@@ -949,7 +993,7 @@ async function fetchDirectServer(host: string, port: number, rawEndpoint: string
     const dyn = dynRes.status === 'fulfilled' && dynRes.value && typeof dynRes.value === 'object' ? (dynRes.value as Record<string, unknown>) : null;
     const players = playersRes.status === 'fulfilled' && Array.isArray(playersRes.value) ? playersRes.value : [];
     if (!info && !dyn) {
-      return { status: 502, error: `Endpoint ${rawEndpoint} did not expose FiveM/RedM HTTP info endpoints.` };
+      return { status: 502, error: `Endpoint ${rawEndpoint} did not expose FiveM HTTP info endpoints.` };
     }
     const mergedData: Record<string, unknown> = {
       hostname: (typeof dyn?.hostname === 'string' && dyn.hostname) || rawEndpoint,
@@ -1081,7 +1125,34 @@ export default {
         let ordered = filtered;
         if (sort === 'players') ordered = [...filtered].sort((a, b) => b.clients - a.clients || b.upvotePower - a.upvotePower);
         else if (sort === 'upvotes') ordered = [...filtered].sort((a, b) => b.upvotePower - a.upvotePower || b.clients - a.clients);
-        else if (sort === 'name') ordered = [...filtered].sort((a, b) => a.hostname.localeCompare(b.hostname));
+        else if (sort === 'rising') {
+          let positiveDeltas = 0;
+          for (const s of filtered) {
+            const list = workerHistoryMap.get(s.code);
+            if (list && list.length >= 2 && s.clients - list[0].c > 0) positiveDeltas += 1;
+            if (positiveDeltas >= 10) break;
+          }
+          if (positiveDeltas >= 10) {
+            const deltaOf = (s: (typeof filtered)[number]) => {
+              const list = workerHistoryMap.get(s.code);
+              return list && list.length >= 2 ? s.clients - list[0].c : -999999;
+            };
+            ordered = [...filtered].sort((a, b) => deltaOf(b) - deltaOf(a) || b.clients - a.clients);
+          } else {
+            const risingScore = (s: (typeof filtered)[number]) => {
+              if (s.clients < 10) return -1;
+              const fill = s.maxClients > 0 ? Math.min(1, s.clients / s.maxClients) : 0.3;
+              return (s.clients * (fill + 0.35)) / Math.log10(Math.max(0, s.upvotePower) + 25);
+            };
+            ordered = [...filtered].sort((a, b) => risingScore(b) - risingScore(a) || b.clients - a.clients);
+          }
+        } else if (sort === 'fill') {
+          const fillScore = (s: (typeof filtered)[number]) => {
+            if (s.clients < 20 || s.maxClients <= 0) return -1;
+            return s.clients / s.maxClients;
+          };
+          ordered = [...filtered].sort((a, b) => fillScore(b) - fillScore(a) || b.clients - a.clients);
+        } else if (sort === 'name') ordered = [...filtered].sort((a, b) => a.hostname.localeCompare(b.hostname));
 
         const total = ordered.length;
         const totalPages = Math.max(1, Math.ceil(total / limit));
@@ -1095,7 +1166,7 @@ export default {
             totalPages,
             limit,
             updatedAt: snap.updatedAt,
-            items: ordered.slice(start, start + limit),
+            items: ordered.slice(start, start + limit).map(enrichWorkerHistory),
           },
           200,
           'public, max-age=30'

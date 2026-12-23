@@ -372,6 +372,32 @@ function parseMasterFrame(buf, start, end) {
 }
 var masterSnapshot = null;
 var masterFetchInFlight = null;
+var playerHistoryMap = /* @__PURE__ */ new Map();
+var MAX_HISTORY_SAMPLES = 12;
+function enrichWithHistory(entry) {
+  const samples = playerHistoryMap.get(entry.code) || [];
+  if (samples.length < 2) {
+    return {
+      ...entry,
+      previousClients: null,
+      deltaPlayers: null,
+      deltaPct: null,
+      history: samples.map((s) => s.c),
+      snapshotSince: null
+    };
+  }
+  const baseline = samples[0];
+  const delta = entry.clients - baseline.c;
+  const pct = baseline.c > 0 ? Math.round(delta / baseline.c * 100) : null;
+  return {
+    ...entry,
+    previousClients: baseline.c,
+    deltaPlayers: delta,
+    deltaPct: pct,
+    history: samples.map((s) => s.c),
+    snapshotSince: new Date(baseline.t).toISOString()
+  };
+}
 async function fetchMasterSnapshot() {
   const res = await fetch("https://frontend.cfx-services.net/api/servers/streamRedir/", {
     headers: { "User-Agent": MASTER_USER_AGENT },
@@ -412,12 +438,11 @@ async function fetchMasterSnapshot() {
     if (len === 0 || pos + len > buf.length) break;
     const entry = parseMasterFrame(buf, pos, pos + len);
     pos += len;
-    if (!entry) continue;
+    if (!entry || entry.game !== "FiveM") continue;
     servers.push(entry);
     byCode.set(entry.code, entry);
     totalPlayers += entry.clients;
-    if (entry.game === "RedM") redmCount += 1;
-    else fivemCount += 1;
+    fivemCount += 1;
     if (entry.framework !== "Standalone") {
       frameworkCounts.set(entry.framework, (frameworkCounts.get(entry.framework) || 0) + 1);
     }
@@ -444,6 +469,22 @@ async function fetchMasterSnapshot() {
           topServer: entry
         });
       }
+    }
+  }
+  const sampleNow = Date.now();
+  for (const srv of servers) {
+    if (srv.clients < 5 && !playerHistoryMap.has(srv.code)) continue;
+    let list = playerHistoryMap.get(srv.code);
+    if (!list) {
+      list = [];
+      playerHistoryMap.set(srv.code, list);
+    }
+    const last = list[list.length - 1];
+    if (!last || sampleNow - last.t >= 45e3) {
+      list.push({ t: sampleNow, c: srv.clients });
+      if (list.length > MAX_HISTORY_SAMPLES) list.shift();
+    } else {
+      last.c = srv.clients;
     }
   }
   const byPlayers = [...servers].sort((a, b) => b.clients - a.clients);
@@ -753,7 +794,7 @@ async function fetchDirectServer(host, port, rawEndpoint) {
     if (!info && !dyn) {
       return {
         status: 502,
-        error: `Endpoint ${rawEndpoint} did not expose FiveM/RedM HTTP info endpoints (server may be offline, behind a firewall, or blocking external queries).`
+        error: `Endpoint ${rawEndpoint} did not expose FiveM HTTP info endpoints (server may be offline, behind a firewall, or blocking external queries).`
       };
     }
     const mergedData = {
@@ -882,6 +923,33 @@ app.get("/api/servers", async (req, res) => {
       ordered = [...filtered].sort((a, b) => b.clients - a.clients || b.upvotePower - a.upvotePower);
     } else if (sort === "upvotes") {
       ordered = [...filtered].sort((a, b) => b.upvotePower - a.upvotePower || b.clients - a.clients);
+    } else if (sort === "rising") {
+      let positiveDeltas = 0;
+      for (const s of filtered) {
+        const list = playerHistoryMap.get(s.code);
+        if (list && list.length >= 2 && s.clients - list[0].c > 0) positiveDeltas += 1;
+        if (positiveDeltas >= 10) break;
+      }
+      if (positiveDeltas >= 10) {
+        const deltaOf = (s) => {
+          const list = playerHistoryMap.get(s.code);
+          return list && list.length >= 2 ? s.clients - list[0].c : -999999;
+        };
+        ordered = [...filtered].sort((a, b) => deltaOf(b) - deltaOf(a) || b.clients - a.clients);
+      } else {
+        const risingScore = (s) => {
+          if (s.clients < 10) return -1;
+          const fill = s.maxClients > 0 ? Math.min(1, s.clients / s.maxClients) : 0.3;
+          return s.clients * (fill + 0.35) / Math.log10(Math.max(0, s.upvotePower) + 25);
+        };
+        ordered = [...filtered].sort((a, b) => risingScore(b) - risingScore(a) || b.clients - a.clients);
+      }
+    } else if (sort === "fill") {
+      const fillScore = (s) => {
+        if (s.clients < 20 || s.maxClients <= 0) return -1;
+        return s.clients / s.maxClients;
+      };
+      ordered = [...filtered].sort((a, b) => fillScore(b) - fillScore(a) || b.clients - a.clients);
     } else if (sort === "name") {
       ordered = [...filtered].sort((a, b) => a.hostname.localeCompare(b.hostname));
     }
@@ -889,7 +957,7 @@ app.get("/api/servers", async (req, res) => {
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const page = Math.min(pageReq, totalPages);
     const start = (page - 1) * limit;
-    const items = ordered.slice(start, start + limit);
+    const items = ordered.slice(start, start + limit).map(enrichWithHistory);
     res.json({
       total,
       page,

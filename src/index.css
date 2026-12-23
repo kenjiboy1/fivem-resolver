@@ -148,6 +148,247 @@
   animation: star-pulse 3.6s ease-in-out infinite;
 }
 
+/* Sculpted spotlight-tracking glass dock & Dynamic Island header styles */
+@keyframes topbar-settle {
+  0% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.975);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.topbar-dock-enter {
+  animation: topbar-settle 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.dock-glass {
+  position: relative;
+  isolation: isolate;
+  --hx: 50%;
+  --hy: 50%;
+  --halpha: 0;
+}
+
+/* Pointer-following radial surface spotlight (no React re-renders) */
+.dock-glass::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    260px circle at var(--hx) var(--hy),
+    rgba(16, 185, 129, 0.16),
+    rgba(52, 211, 153, 0.06) 40%,
+    transparent 72%
+  );
+  opacity: var(--halpha);
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Pointer-following crisp specular border highlight */
+.dock-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: radial-gradient(
+    200px circle at var(--hx) var(--hy),
+    rgba(52, 211, 153, 0.72),
+    rgba(16, 185, 129, 0.34) 40%,
+    transparent 72%
+  );
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  opacity: var(--halpha);
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.dock-glass:hover {
+  --halpha: 1;
+}
+
+/* Tactile diagonal gloss sweep on primary command trigger */
+.dock-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.dock-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.11) 50%,
+    transparent 76%
+  );
+  transform: translateX(-115%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.dock-sheen:hover::before {
+  transform: translateX(115%);
+}
+
+/* Floating crisp tooltip for compact icon dock buttons */
+.dock-tip {
+  opacity: 0;
+  transform: translateY(4px) scale(0.94);
+  transition:
+    opacity 0.16s ease,
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.group\/tip:hover .dock-tip,
+.group\/tip:focus-visible .dock-tip {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Silky GPU-composited modal pop-up & pane switch animations */
+@keyframes modal-backdrop-in {
+  0% {
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.modal-backdrop-in {
+  animation: modal-backdrop-in 0.22s ease-out both;
+}
+
+@keyframes modal-pop-in {
+  0% {
+    opacity: 0;
+    transform: translateY(16px) scale(0.955);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.modal-pop-in {
+  animation: modal-pop-in 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+  will-change: transform, opacity;
+}
+
+@keyframes modal-pane-in {
+  0% {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.modal-pane-in {
+  animation: modal-pane-in 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes bar-grow-x {
+  0% {
+    transform: scaleX(0);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.bar-grow-x {
+  transform-origin: left;
+  animation: bar-grow-x 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Animated website load-in splash & staggered page entrance */
+@keyframes boot-logo-in {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.92);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+.boot-logo-in {
+  animation: boot-logo-in 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@keyframes boot-bar-fill {
+  0% {
+    transform: scaleX(0);
+  }
+  65% {
+    transform: scaleX(0.84);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+.boot-bar-fill {
+  transform-origin: left;
+  animation: boot-bar-fill 0.65s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes boot-curtain-exit {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.035);
+    visibility: hidden;
+  }
+}
+
+.boot-curtain-exit {
+  animation: boot-curtain-exit 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rise-in {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.rise-in {
+  animation: rise-in 0.62s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.rise-delay-1 { animation-delay: 80ms; }
+.rise-delay-2 { animation-delay: 160ms; }
+.rise-delay-3 { animation-delay: 240ms; }
+.rise-delay-4 { animation-delay: 320ms; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
