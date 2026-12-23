@@ -16,7 +16,7 @@ var ALLOWED_ORIGINS = new Set(
 var CFX_CODE_REGEX = /^[a-z0-9]{4,12}$/i;
 var ICON_VERSION_REGEX = /^-?\d{1,20}$/;
 var HOSTNAME_REGEX = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-var USER_AGENT = "Mozilla/5.0 (compatible; cfx-resolver/1.0)";
+var USER_AGENT = "Mozilla/5.0 (compatible; fx-resolver/1.0)";
 var MASTER_USER_AGENT = "CitizenFX/1";
 var MAX_JSON_BYTES = 4 * 1024 * 1024;
 var MAX_ICON_BYTES = 1 * 1024 * 1024;
@@ -1101,7 +1101,7 @@ async function startServer() {
     });
   }
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`cfx-resolver listening on http://localhost:${PORT}`);
+    console.log(`fx-resolver listening on http://localhost:${PORT}`);
     void getMasterSnapshot().then((snap) => console.log(`Indexed ${snap.totalServers.toLocaleString()} live servers (${snap.totalPlayers.toLocaleString()} players)`)).catch(() => console.warn("Initial master list warm-up deferred until first request"));
   });
 }

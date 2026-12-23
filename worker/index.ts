@@ -9,7 +9,7 @@ interface Env {
 const CFX_CODE_REGEX = /^[a-z0-9]{4,12}$/i;
 const ICON_VERSION_REGEX = /^-?\d{1,20}$/;
 const HOSTNAME_REGEX = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-const USER_AGENT = 'Mozilla/5.0 (compatible; fivem-resolver/1.0)';
+const USER_AGENT = 'Mozilla/5.0 (compatible; fx-resolver/1.0)';
 const MASTER_USER_AGENT = 'CitizenFX/1';
 
 const MAX_JSON_BYTES = 4 * 1024 * 1024;

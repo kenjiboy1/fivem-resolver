@@ -1,8 +1,8 @@
-# fivem-resolver — Hosting & Cloudflare Handleiding
+# fx-resolver — Hosting & Cloudflare Handleiding
 
 Deze app bestaat uit twee delen:
 1. **Frontend** (`dist/`) — de website (React + Vite).
-2. **Backend** (`server.ts` / `dist-server/server.js`) — haalt live alle ~31.000+ FiveM/RedM servers van Cfx.re op, doet reverse DNS & IP-hosting lookup en proxiet server-iconen (`/api/*`).
+2. **Backend** (`server.ts` / `dist-server/server.js`) — haalt live alle ~29.000+ FiveM servers van Cfx.re op, doet reverse DNS & IP-hosting lookup en proxiet server-iconen (`/api/*`).
 
 > **Belangrijk voor Cloudflare:** Cloudflare Workers / Pages kan alleen statische bestanden (`dist/`) hosten zonder Node.js `dns`-support. De live `/api/*` backend moet dus op een **Node.js-hosting** draaien. Je hebt hieronder 3 simpele opties:
 
@@ -35,8 +35,8 @@ Dit werkt direct 100% met alle live data, inclusief Cloudflare SSL, DDoS-bescher
 
 ### Met Docker (Coolify, Portainer, VPS, Fly.io)
 ```bash
-docker build -t fivem-resolver .
-docker run -d -p 3000:3000 -e TRUST_PROXY=1 --name fivem-resolver fivem-resolver
+docker build -t fx-resolver .
+docker run -d -p 3000:3000 -e TRUST_PROXY=1 --name fx-resolver fx-resolver
 ```
 
 ---

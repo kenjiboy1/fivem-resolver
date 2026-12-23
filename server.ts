@@ -22,7 +22,7 @@ const ALLOWED_ORIGINS = new Set(
 const CFX_CODE_REGEX = /^[a-z0-9]{4,12}$/i;
 const ICON_VERSION_REGEX = /^-?\d{1,20}$/;
 const HOSTNAME_REGEX = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i;
-const USER_AGENT = 'Mozilla/5.0 (compatible; cfx-resolver/1.0)';
+const USER_AGENT = 'Mozilla/5.0 (compatible; fx-resolver/1.0)';
 const MASTER_USER_AGENT = 'CitizenFX/1';
 
 const MAX_JSON_BYTES = 4 * 1024 * 1024;
@@ -1419,7 +1419,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`cfx-resolver listening on http://localhost:${PORT}`);
+    console.log(`fx-resolver listening on http://localhost:${PORT}`);
     // Pre-warm the global live Cfx.re master server index quietly on boot
     void getMasterSnapshot()
       .then((snap) => console.log(`Indexed ${snap.totalServers.toLocaleString()} live servers (${snap.totalPlayers.toLocaleString()} players)`))

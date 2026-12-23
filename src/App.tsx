@@ -783,7 +783,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={handleBackHome}
-                  aria-label="fivem-resolver home"
+                  aria-label="fx-resolver home"
                   className={`inline-flex items-center whitespace-nowrap shrink-0 cursor-pointer rounded-full transition-all duration-200 active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#10B981] ${
                     isIsland ? 'p-1 hover:bg-white/[0.06]' : 'py-1 pr-1'
                   }`}
@@ -2217,7 +2217,7 @@ export default function App() {
       <footer className="relative z-10 border-t border-[#1A2029] py-6">
         <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280]">
           <span>
-            fivem-resolver is an independent tool and is not affiliated with Cfx.re, FiveM, or
+            fx-resolver is an independent tool and is not affiliated with Cfx.re, FiveM, or
             Rockstar Games.
           </span>
           <div className="flex items-center gap-5 shrink-0">

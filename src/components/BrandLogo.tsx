@@ -171,7 +171,7 @@ export function BrandLogo({
 
       {!compact && (
         <span className="font-display text-[18.5px] font-bold tracking-[-0.02em] leading-none text-[#F9FAFB] transition-colors duration-200 group-hover/brand:text-white">
-          fivem<span className="text-[#10B981]">-</span>resolver
+          fx<span className="text-[#10B981]">-</span>resolver
         </span>
       )}
     </span>
