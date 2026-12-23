@@ -4,6 +4,7 @@ interface AssetsBinding {
 
 interface Env {
   ASSETS: AssetsBinding;
+  ALLOWED_ORIGIN?: string;
 }
 
 const CFX_CODE_REGEX = /^[a-z0-9]{4,12}$/i;
@@ -86,6 +87,28 @@ interface CacheEntry<T> {
 }
 const resolveCache = new Map<string, CacheEntry<Record<string, unknown>>>();
 const geoCache = new Map<string, CacheEntry<Record<string, unknown>>>();
+
+function getCorsOrigin(request: Request, env: Env): string | null {
+  const rawOrigin = request.headers.get('Origin');
+  if (!rawOrigin) return null;
+  const normalized = rawOrigin.trim().replace(/\/+$/, '');
+  const allowed = (env.ALLOWED_ORIGIN || '')
+    .split(',')
+    .map((o) => o.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  if (allowed.length === 0) return null;
+  return allowed.includes(normalized) ? normalized : null;
+}
+
+function withCorsHeaders(headers: Headers, corsOrigin: string | null): Headers {
+  if (corsOrigin) {
+    headers.set('Access-Control-Allow-Origin', corsOrigin);
+    headers.set('Vary', 'Origin');
+    headers.set('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    headers.set('Access-Control-Allow-Headers', 'Content-Type');
+  }
+  return headers;
+}
 
 function jsonResponse(body: unknown, status = 200, cacheControl = 'no-store'): Response {
   return new Response(JSON.stringify(body), {
@@ -1055,10 +1078,22 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
+    const corsOrigin = getCorsOrigin(request, env);
+
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204 });
+      return new Response(null, {
+        status: 204,
+        headers: withCorsHeaders(new Headers(), corsOrigin),
+      });
     }
 
+    const reply = (res: Response): Response => {
+      if (!corsOrigin) return res;
+      const headers = withCorsHeaders(new Headers(res.headers), corsOrigin);
+      return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+    };
+
+    const handleApi = async (): Promise<Response> => {
     if (pathname === '/api/health') {
       return jsonResponse({ ok: true });
     }
@@ -1254,5 +1289,8 @@ export default {
     }
 
     return jsonResponse({ error: 'API route not found' }, 404);
+    };
+
+    return reply(await handleApi());
   },
 };
