@@ -10,3 +10,7 @@
   Cache-Control: public, max-age=86400
   Access-Control-Allow-Origin: *
 
+/favicon.png
+  Cache-Control: public, max-age=604800
+
+
