@@ -302,7 +302,7 @@ export default function App() {
     }
   }, []);
 
-  const fetchServers = useCallback(async () => {
+  const fetchServers = useCallback(async (signal?: AbortSignal, attempt = 0) => {
     setListLoading(true);
     try {
       const params = new URLSearchParams({
@@ -315,12 +315,24 @@ export default function App() {
       });
       if (debouncedQuery) params.set('q', debouncedQuery);
 
-      const res = await fetch(apiUrl(`/api/servers?${params.toString()}`));
+      const res = await fetch(apiUrl(`/api/servers?${params.toString()}`), { signal });
       if (!res.ok) return;
       const data = (await res.json()) as ServerListResponse;
-      setListData(data);
+      if (!signal?.aborted) {
+        setListData(data);
+      }
+    } catch {
+      if (signal?.aborted) return;
+      if (attempt < 1) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+        if (!signal?.aborted) {
+          await fetchServers(signal, attempt + 1);
+        }
+      }
     } finally {
-      setListLoading(false);
+      if (!signal?.aborted) {
+        setListLoading(false);
+      }
     }
   }, [page, sortOrder, countryFilter, frameworkFilter, debouncedQuery]);
 
@@ -329,9 +341,10 @@ export default function App() {
   }, [fetchOverview]);
 
   useEffect(() => {
-    if (listTab === 'all') {
-      void fetchServers();
-    }
+    if (listTab !== 'all') return;
+    const controller = new AbortController();
+    void fetchServers(controller.signal);
+    return () => controller.abort();
   }, [fetchServers, listTab]);
 
   const upsertServer = useCallback((srv: ResolvedServer) => {
