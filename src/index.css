@@ -446,11 +446,43 @@
   animation: loader-label-pulse 1.8s ease-in-out infinite;
 }
 
+@keyframes loader-text-sweep {
+  0% {
+    background-position: 160% 50%;
+  }
+  100% {
+    background-position: -60% 50%;
+  }
+}
+
+.loader-text-sweep {
+  color: transparent;
+  background-image: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.08) 0%,
+    rgba(148, 163, 184, 0.14) 30%,
+    rgba(226, 232, 240, 0.88) 48%,
+    rgba(167, 243, 208, 0.96) 53%,
+    rgba(226, 232, 240, 0.55) 60%,
+    rgba(148, 163, 184, 0.1) 76%,
+    rgba(148, 163, 184, 0.06) 100%
+  );
+  background-size: 240% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: loader-text-sweep 1.85s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+  .loader-text-sweep {
+    color: #94A3B8;
+    background-image: none;
   }
 }

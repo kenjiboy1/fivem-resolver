@@ -67,14 +67,14 @@ export function BrandLogoLoader({
           {/* Subtle static wireframe base (no background box, no hat) */}
           <path
             d={R_OUTLINE_PATH}
-            stroke="rgba(226, 232, 240, 0.24)"
+            stroke="rgba(203, 213, 225, 0.16)"
             strokeWidth="1.05"
             strokeLinejoin="round"
             fill="none"
           />
           <path
             d={F_OUTLINE_PATH}
-            stroke="rgba(52, 211, 153, 0.24)"
+            stroke="rgba(52, 211, 153, 0.16)"
             strokeWidth="1.05"
             strokeLinejoin="round"
             fill="none"
@@ -82,7 +82,7 @@ export function BrandLogoLoader({
           <g transform="translate(47.2, 46.4) rotate(45)">
             <path
               d={LENS_OUTLINE_PATH}
-              stroke="rgba(226, 232, 240, 0.24)"
+              stroke="rgba(203, 213, 225, 0.16)"
               strokeWidth="1.05"
               strokeLinejoin="round"
               fill="none"
@@ -91,7 +91,7 @@ export function BrandLogoLoader({
               cx="0"
               cy="0"
               r="4.35"
-              stroke="rgba(52, 211, 153, 0.22)"
+              stroke="rgba(52, 211, 153, 0.15)"
               strokeWidth="1"
               fill="none"
             />
@@ -101,11 +101,11 @@ export function BrandLogoLoader({
           <path
             d={R_OUTLINE_PATH}
             pathLength={100}
-            stroke="#F1F5F9"
-            strokeWidth="1.35"
+            stroke="#E2E8F0"
+            strokeWidth="1.3"
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeDasharray="34 66"
+            strokeDasharray="30 70"
             filter={`url(#${glowSilverId})`}
             className="logo-trace-r"
             fill="none"
@@ -116,10 +116,10 @@ export function BrandLogoLoader({
             d={F_OUTLINE_PATH}
             pathLength={100}
             stroke="#34D399"
-            strokeWidth="1.35"
+            strokeWidth="1.3"
             strokeLinecap="round"
             strokeLinejoin="round"
-            strokeDasharray="38 62"
+            strokeDasharray="34 66"
             filter={`url(#${glowEmeraldId})`}
             className="logo-trace-f"
             fill="none"
@@ -131,10 +131,10 @@ export function BrandLogoLoader({
               d={LENS_OUTLINE_PATH}
               pathLength={100}
               stroke="#E2E8F0"
-              strokeWidth="1.25"
+              strokeWidth="1.2"
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeDasharray="40 60"
+              strokeDasharray="36 64"
               filter={`url(#${glowSilverId})`}
               className="logo-trace-lens"
               fill="none"
@@ -145,9 +145,9 @@ export function BrandLogoLoader({
               r="4.35"
               pathLength={100}
               stroke="#6EE7B7"
-              strokeWidth="1.15"
+              strokeWidth="1.1"
               strokeLinecap="round"
-              strokeDasharray="42 58"
+              strokeDasharray="38 62"
               className="logo-trace-lens-inner"
               fill="none"
             />
@@ -156,7 +156,7 @@ export function BrandLogoLoader({
       </div>
 
       {label && (
-        <span className="loader-label-pulse text-[13px] font-medium tracking-[0.01em] text-[#94A3B8]">
+        <span className="loader-text-sweep text-[13px] font-medium tracking-[0.02em]">
           {label}
         </span>
       )}

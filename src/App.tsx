@@ -109,6 +109,7 @@ export default function App() {
   // Global live Cfx.re master server list
   const [overview, setOverview] = useState<GlobalOverview | null>(null);
   const [overviewError, setOverviewError] = useState<string | null>(null);
+  const [overviewReady, setOverviewReady] = useState(false);
   const [listData, setListData] = useState<ServerListResponse | null>(null);
   const [listLoading, setListLoading] = useState(true);
 
@@ -291,20 +292,49 @@ export default function App() {
 
   const bookmarkSet = useMemo(() => new Set(bookmarks), [bookmarks]);
 
-  const fetchOverview = useCallback(async () => {
+  const fetchOverview = useCallback(async (signal?: AbortSignal, attempt = 0) => {
     try {
-      setOverviewError(null);
-      const res = await fetch(apiUrl('/api/overview'));
-      const data = await res.json();
-      if (!res.ok) {
-        setOverviewError(
-          typeof data?.error === 'string' ? data.error : 'Unable to load global server stats.'
-        );
+      if (attempt === 0) setOverviewError(null);
+      const res = await fetch(apiUrl('/api/overview'), { signal });
+      const text = await res.text();
+      let data: Record<string, unknown> | null = null;
+      try {
+        data = text ? (JSON.parse(text) as Record<string, unknown>) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data) {
+        if (attempt < 2 && !signal?.aborted) {
+          await new Promise((resolve) => window.setTimeout(resolve, 900 * (attempt + 1)));
+          if (!signal?.aborted) {
+            await fetchOverview(signal, attempt + 1);
+          }
+          return;
+        }
+        if (!signal?.aborted) {
+          setOverviewError(
+            typeof data?.error === 'string' ? data.error : 'Unable to load global server stats.'
+          );
+          setOverviewReady(true);
+        }
         return;
       }
-      setOverview(data as GlobalOverview);
+      if (!signal?.aborted) {
+        setOverview(data as unknown as GlobalOverview);
+        setOverviewError(null);
+        setOverviewReady(true);
+      }
     } catch {
+      if (signal?.aborted) return;
+      if (attempt < 2) {
+        await new Promise((resolve) => window.setTimeout(resolve, 900 * (attempt + 1)));
+        if (!signal?.aborted) {
+          await fetchOverview(signal, attempt + 1);
+        }
+        return;
+      }
       setOverviewError('Could not connect to the live server directory.');
+      setOverviewReady(true);
     }
   }, []);
 
@@ -322,15 +352,27 @@ export default function App() {
       if (debouncedQuery) params.set('q', debouncedQuery);
 
       const res = await fetch(apiUrl(`/api/servers?${params.toString()}`), { signal });
-      if (!res.ok) return;
-      const data = (await res.json()) as ServerListResponse;
+      if (!res.ok) {
+        if (attempt < 1 && !signal?.aborted) {
+          await new Promise((resolve) => window.setTimeout(resolve, 1000));
+          if (!signal?.aborted) {
+            await fetchServers(signal, attempt + 1);
+          }
+        }
+        return;
+      }
+      const text = await res.text();
+      const data = JSON.parse(text) as ServerListResponse;
       if (!signal?.aborted) {
         setListData(data);
+        setOverviewError((prev) =>
+          prev === 'Could not connect to the live server directory.' ? null : prev
+        );
       }
     } catch {
       if (signal?.aborted) return;
-      if (attempt < 1) {
-        await new Promise((resolve) => window.setTimeout(resolve, 1200));
+      if (attempt < 2) {
+        await new Promise((resolve) => window.setTimeout(resolve, 1000 * (attempt + 1)));
         if (!signal?.aborted) {
           await fetchServers(signal, attempt + 1);
         }
@@ -343,15 +385,17 @@ export default function App() {
   }, [page, sortOrder, countryFilter, frameworkFilter, debouncedQuery]);
 
   useEffect(() => {
-    void fetchOverview();
+    const controller = new AbortController();
+    void fetchOverview(controller.signal);
+    return () => controller.abort();
   }, [fetchOverview]);
 
   useEffect(() => {
-    if (listTab !== 'all') return;
+    if (listTab !== 'all' || !overviewReady) return;
     const controller = new AbortController();
     void fetchServers(controller.signal);
     return () => controller.abort();
-  }, [fetchServers, listTab]);
+  }, [fetchServers, listTab, overviewReady]);
 
   const upsertServer = useCallback((srv: ResolvedServer) => {
     setHistory((prev) => {

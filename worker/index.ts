@@ -401,6 +401,7 @@ function parseMasterFrame(buf: Uint8Array, start: number, end: number): MasterSe
 
 const workerHistoryMap = new Map<string, { t: number; c: number }[]>();
 const MAX_WORKER_HISTORY = 12;
+const MAX_WORKER_HISTORY_SERVERS = 6000;
 
 function enrichWorkerHistory(entry: MasterServerEntry) {
   const samples = workerHistoryMap.get(entry.code) || [];
@@ -427,18 +428,35 @@ function enrichWorkerHistory(entry: MasterServerEntry) {
   };
 }
 
+const MASTER_STREAM_URLS = [
+  'https://frontend.cfx-services.net/api/servers/streamRedir/',
+  'https://servers-frontend.fivem.net/api/servers/streamRedir/',
+];
+
 // Streaming protobuf frame parser to keep Worker memory minimal
 async function fetchMasterSnapshot(): Promise<MasterSnapshot> {
-  const res = await fetch('https://frontend.cfx-services.net/api/servers/streamRedir/', {
-    headers: { 'User-Agent': MASTER_USER_AGENT },
-    signal: AbortSignal.timeout(15000),
-  });
-
-  if (!res.ok) {
-    throw new Error(`Master list stream returned HTTP ${res.status}`);
+  let res: Response | null = null;
+  let lastError: unknown = null;
+  for (const url of MASTER_STREAM_URLS) {
+    try {
+      const candidate = await fetch(url, {
+        headers: { 'User-Agent': MASTER_USER_AGENT },
+        signal: AbortSignal.timeout(18000),
+      });
+      if (candidate.ok && candidate.body) {
+        res = candidate;
+        break;
+      }
+      lastError = new Error(`Master list stream returned HTTP ${candidate.status}`);
+    } catch (err) {
+      lastError = err;
+    }
   }
-  const reader = res.body?.getReader();
-  if (!reader) throw new Error('Master list stream had no body');
+
+  if (!res || !res.body) {
+    throw lastError instanceof Error ? lastError : new Error('Unable to reach the live Cfx.re master server list right now.');
+  }
+  const reader = res.body.getReader();
 
   const servers: MasterServerEntry[] = [];
   const countryMap = new Map<string, CountryStat>();
@@ -530,14 +548,15 @@ async function fetchMasterSnapshot(): Promise<MasterSnapshot> {
         }
       }
     }
-    pending = pos > 0 ? pending.slice(pos) : pending;
+    pending = pos >= pending.length ? new Uint8Array(0) : pos > 0 ? pending.slice(pos) : pending;
   }
 
   const sampleNow = Date.now();
   for (const srv of servers) {
-    if (srv.clients < 5 && !workerHistoryMap.has(srv.code)) continue;
+    if (srv.clients < 20 && !workerHistoryMap.has(srv.code)) continue;
     let list = workerHistoryMap.get(srv.code);
     if (!list) {
+      if (workerHistoryMap.size >= MAX_WORKER_HISTORY_SERVERS) continue;
       list = [];
       workerHistoryMap.set(srv.code, list);
     }
