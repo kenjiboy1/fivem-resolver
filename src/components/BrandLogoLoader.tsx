@@ -22,6 +22,8 @@ export function BrandLogoLoader({
   className = '',
 }: BrandLogoLoaderProps) {
   const uid = useId().replace(/:/g, '');
+  const maskId = `fr-loader-beam-mask-${uid}`;
+  const beamGradId = `fr-loader-beam-grad-${uid}`;
   const glowSilverId = `fr-loader-glow-s-${uid}`;
   const glowEmeraldId = `fr-loader-glow-e-${uid}`;
 
@@ -35,7 +37,7 @@ export function BrandLogoLoader({
         {/* Soft borderless ambient halo behind the wireframe mark */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.14)_0%,rgba(148,163,184,0.06)_45%,transparent_72%)] blur-2xl"
+          className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.12)_0%,rgba(148,163,184,0.05)_46%,transparent_72%)] blur-2xl"
         />
 
         <svg
@@ -56,25 +58,49 @@ export function BrandLogoLoader({
               </feMerge>
             </filter>
             <filter id={glowEmeraldId} x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="1.25" result="blur" />
+              <feGaussianBlur stdDeviation="1.2" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
+
+            {/* Sweeping diagonal light beam: fades logo nearly invisible outside the moving glow */}
+            <linearGradient id={beamGradId} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="black" />
+              <stop offset="28%" stopColor="black" />
+              <stop offset="48%" stopColor="white" />
+              <stop offset="56%" stopColor="white" />
+              <stop offset="76%" stopColor="black" />
+              <stop offset="100%" stopColor="black" />
+            </linearGradient>
+
+            <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="76" height="76">
+              <rect x="0" y="0" width="76" height="76" fill="black" />
+              <g className="logo-beam-sweep">
+                <rect
+                  x="-36"
+                  y="-24"
+                  width="66"
+                  height="120"
+                  fill={`url(#${beamGradId})`}
+                  transform="rotate(-18 0 36)"
+                />
+              </g>
+            </mask>
           </defs>
 
-          {/* Subtle static wireframe base (no background box, no hat) */}
+          {/* Ultra-faint ghost wireframe so the unlit logo parts disappear smoothly into the dark */}
           <path
             d={R_OUTLINE_PATH}
-            stroke="rgba(203, 213, 225, 0.16)"
+            stroke="rgba(203, 213, 225, 0.08)"
             strokeWidth="1.05"
             strokeLinejoin="round"
             fill="none"
           />
           <path
             d={F_OUTLINE_PATH}
-            stroke="rgba(52, 211, 153, 0.16)"
+            stroke="rgba(52, 211, 153, 0.08)"
             strokeWidth="1.05"
             strokeLinejoin="round"
             fill="none"
@@ -82,7 +108,7 @@ export function BrandLogoLoader({
           <g transform="translate(47.2, 46.4) rotate(45)">
             <path
               d={LENS_OUTLINE_PATH}
-              stroke="rgba(203, 213, 225, 0.16)"
+              stroke="rgba(203, 213, 225, 0.08)"
               strokeWidth="1.05"
               strokeLinejoin="round"
               fill="none"
@@ -91,72 +117,57 @@ export function BrandLogoLoader({
               cx="0"
               cy="0"
               r="4.35"
-              stroke="rgba(52, 211, 153, 0.15)"
+              stroke="rgba(52, 211, 153, 0.07)"
               strokeWidth="1"
               fill="none"
             />
           </g>
 
-          {/* Animated traveling stroke tracing R outer ribbon */}
-          <path
-            d={R_OUTLINE_PATH}
-            pathLength={100}
-            stroke="#E2E8F0"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray="30 70"
-            filter={`url(#${glowSilverId})`}
-            className="logo-trace-r"
-            fill="none"
-          />
-
-          {/* Animated traveling stroke tracing nested F ribbon */}
-          <path
-            d={F_OUTLINE_PATH}
-            pathLength={100}
-            stroke="#34D399"
-            strokeWidth="1.3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeDasharray="34 66"
-            filter={`url(#${glowEmeraldId})`}
-            className="logo-trace-f"
-            fill="none"
-          />
-
-          {/* Animated traveling stroke tracing magnifying glass */}
-          <g transform="translate(47.2, 46.4) rotate(45)">
+          {/* Illuminated wireframe revealed strictly inside the moving glow beam (no box, no hat) */}
+          <g mask={`url(#${maskId})`}>
             <path
-              d={LENS_OUTLINE_PATH}
-              pathLength={100}
+              d={R_OUTLINE_PATH}
               stroke="#E2E8F0"
-              strokeWidth="1.2"
+              strokeWidth="1.25"
               strokeLinecap="round"
               strokeLinejoin="round"
-              strokeDasharray="36 64"
               filter={`url(#${glowSilverId})`}
-              className="logo-trace-lens"
               fill="none"
             />
-            <circle
-              cx="0"
-              cy="0"
-              r="4.35"
-              pathLength={100}
-              stroke="#6EE7B7"
-              strokeWidth="1.1"
+            <path
+              d={F_OUTLINE_PATH}
+              stroke="#34D399"
+              strokeWidth="1.25"
               strokeLinecap="round"
-              strokeDasharray="38 62"
-              className="logo-trace-lens-inner"
+              strokeLinejoin="round"
+              filter={`url(#${glowEmeraldId})`}
               fill="none"
             />
+            <g transform="translate(47.2, 46.4) rotate(45)">
+              <path
+                d={LENS_OUTLINE_PATH}
+                stroke="#E2E8F0"
+                strokeWidth="1.18"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                filter={`url(#${glowSilverId})`}
+                fill="none"
+              />
+              <circle
+                cx="0"
+                cy="0"
+                r="4.35"
+                stroke="#6EE7B7"
+                strokeWidth="1.08"
+                fill="none"
+              />
+            </g>
           </g>
         </svg>
       </div>
 
       {label && (
-        <span className="loader-text-sweep text-[13px] font-medium tracking-[0.02em]">
+        <span className="loader-label-pulse text-[13px] font-medium tracking-[0.02em] text-[#94A3B8]">
           {label}
         </span>
       )}
