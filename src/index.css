@@ -446,27 +446,11 @@
   animation: loader-label-pulse 1.8s ease-in-out infinite;
 }
 
-@keyframes logo-beam-sweep {
-  0% {
-    transform: translateX(-26px);
-  }
-  100% {
-    transform: translateX(92px);
-  }
-}
-
-.logo-beam-sweep {
-  animation: logo-beam-sweep 1.85s ease-in-out infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
-  }
-  .logo-beam-sweep {
-    transform: translateX(33px);
   }
 }

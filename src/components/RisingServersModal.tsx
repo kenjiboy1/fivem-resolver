@@ -364,7 +364,7 @@ export function RisingServersModal({
 
           {loading && items.length === 0 ? (
             <div className="py-20 flex flex-col items-center justify-center">
-              <BrandLogoLoader size={62} label="Loading..." />
+              <BrandLogoLoader size={62} label="" />
             </div>
           ) : error ? (
             <div className="py-16 text-center space-y-2">

@@ -140,18 +140,27 @@ export default function App() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [risingOpen, setRisingOpen] = useState(false);
   const [compareSeed, setCompareSeed] = useState<ResolvedServer | null>(null);
-  const [navLoading, setNavLoading] = useState<'rising' | 'scripts' | 'compare' | null>(null);
+  const [sectionLoader, setSectionLoader] = useState<{
+    target: 'rising' | 'scripts' | 'compare';
+    stage: 'loading' | 'exiting';
+  } | null>(null);
   const navLoaderTimerRef = useRef<number | null>(null);
+  const navLoaderExitTimerRef = useRef<number | null>(null);
   const [bootStage, setBootStage] = useState<'loading' | 'exiting' | 'done'>('loading');
 
   useEffect(() => {
     const t1 = window.setTimeout(() => setBootStage('exiting'), 950);
     const t2 = window.setTimeout(() => setBootStage('done'), 1390);
+    const tReady = window.setTimeout(() => setOverviewReady(true), 1200);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      window.clearTimeout(tReady);
       if (navLoaderTimerRef.current !== null) {
         window.clearTimeout(navLoaderTimerRef.current);
+      }
+      if (navLoaderExitTimerRef.current !== null) {
+        window.clearTimeout(navLoaderExitTimerRef.current);
       }
     };
   }, []);
@@ -660,14 +669,21 @@ export default function App() {
       if (navLoaderTimerRef.current !== null) {
         window.clearTimeout(navLoaderTimerRef.current);
       }
-      setNavLoading(section);
+      if (navLoaderExitTimerRef.current !== null) {
+        window.clearTimeout(navLoaderExitTimerRef.current);
+      }
+      setSectionLoader({ target: section, stage: 'loading' });
       navLoaderTimerRef.current = window.setTimeout(() => {
         navLoaderTimerRef.current = null;
-        setNavLoading(null);
         if (section === 'rising') setRisingOpen(true);
         else if (section === 'scripts') setResourcesOpen(true);
         else setCompareOpen(true);
-      }, 480);
+        setSectionLoader({ target: section, stage: 'exiting' });
+        navLoaderExitTimerRef.current = window.setTimeout(() => {
+          navLoaderExitTimerRef.current = null;
+          setSectionLoader(null);
+        }, 440);
+      }, 880);
     },
     [activeServer]
   );
@@ -784,28 +800,21 @@ export default function App() {
           }`}
         >
           <div className="boot-logo-in">
-            <BrandLogoLoader size={74} label="Loading..." />
+            <BrandLogoLoader size={74} label="" />
           </div>
         </div>
       )}
 
-      {/* Brief animated wireframe logo loader when opening Rising, Scripts, or Compare */}
-      {navLoading !== null && (
+      {/* Full-screen animated wireframe logo curtain when opening Rising, Scripts, or Compare */}
+      {sectionLoader !== null && (
         <div
-          aria-label="Loading view"
-          className="modal-backdrop-in fixed inset-0 z-[90] flex items-center justify-center bg-[#06080B]/92 backdrop-blur-md"
+          aria-hidden="true"
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#06080B] pointer-events-none ${
+            sectionLoader.stage === 'exiting' ? 'boot-curtain-exit' : ''
+          }`}
         >
-          <div className="modal-pop-in">
-            <BrandLogoLoader
-              size={70}
-              label={
-                navLoading === 'rising'
-                  ? 'Loading rising...'
-                  : navLoading === 'scripts'
-                    ? 'Loading scripts...'
-                    : 'Loading compare...'
-              }
-            />
+          <div className="boot-logo-in">
+            <BrandLogoLoader size={74} label="Loading..." />
           </div>
         </div>
       )}

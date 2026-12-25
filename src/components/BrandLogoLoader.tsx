@@ -22,10 +22,9 @@ export function BrandLogoLoader({
   className = '',
 }: BrandLogoLoaderProps) {
   const uid = useId().replace(/:/g, '');
-  const maskId = `fr-loader-beam-mask-${uid}`;
-  const beamGradId = `fr-loader-beam-grad-${uid}`;
-  const glowSilverId = `fr-loader-glow-s-${uid}`;
-  const glowEmeraldId = `fr-loader-glow-e-${uid}`;
+  const silverSweepId = `fr-loader-silver-${uid}`;
+  const emeraldSweepId = `fr-loader-emerald-${uid}`;
+  const glowFilterId = `fr-loader-glow-${uid}`;
 
   return (
     <div
@@ -34,12 +33,6 @@ export function BrandLogoLoader({
       className={`flex flex-col items-center justify-center gap-3.5 select-none ${className}`}
     >
       <div className="relative flex items-center justify-center">
-        {/* Soft borderless ambient halo behind the wireframe mark */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -inset-8 rounded-full bg-[radial-gradient(circle,rgba(16,185,129,0.12)_0%,rgba(148,163,184,0.05)_46%,transparent_72%)] blur-2xl"
-        />
-
         <svg
           width={size}
           height={size}
@@ -50,115 +43,96 @@ export function BrandLogoLoader({
           className="relative overflow-visible"
         >
           <defs>
-            <filter id={glowSilverId} x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="1.15" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-            <filter id={glowEmeraldId} x="-25%" y="-25%" width="150%" height="150%">
-              <feGaussianBlur stdDeviation="1.2" result="blur" />
+            <filter id={glowFilterId} x="-30%" y="-30%" width="160%" height="160%">
+              <feGaussianBlur stdDeviation="0.9" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
               </feMerge>
             </filter>
 
-            {/* Sweeping diagonal light beam: fades logo nearly invisible outside the moving glow */}
-            <linearGradient id={beamGradId} x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="black" />
-              <stop offset="28%" stopColor="black" />
-              <stop offset="48%" stopColor="white" />
-              <stop offset="56%" stopColor="white" />
-              <stop offset="76%" stopColor="black" />
-              <stop offset="100%" stopColor="black" />
+            {/* Cross-browser sweeping silver glow: unlit parts fade nearly invisible */}
+            <linearGradient
+              id={silverSweepId}
+              gradientUnits="userSpaceOnUse"
+              x1="-32"
+              y1="0"
+              x2="44"
+              y2="24"
+            >
+              <stop offset="0%" stopColor="rgba(226, 232, 240, 0.08)" />
+              <stop offset="30%" stopColor="rgba(226, 232, 240, 0.14)" />
+              <stop offset="50%" stopColor="rgba(248, 250, 252, 0.98)" />
+              <stop offset="70%" stopColor="rgba(226, 232, 240, 0.14)" />
+              <stop offset="100%" stopColor="rgba(226, 232, 240, 0.08)" />
+              <animateTransform
+                attributeName="gradientTransform"
+                type="translate"
+                from="-28 0"
+                to="92 0"
+                dur="1.8s"
+                repeatCount="indefinite"
+              />
             </linearGradient>
 
-            <mask id={maskId} maskUnits="userSpaceOnUse" x="0" y="0" width="76" height="76">
-              <rect x="0" y="0" width="76" height="76" fill="black" />
-              <g className="logo-beam-sweep">
-                <rect
-                  x="-36"
-                  y="-24"
-                  width="66"
-                  height="120"
-                  fill={`url(#${beamGradId})`}
-                  transform="rotate(-18 0 36)"
-                />
-              </g>
-            </mask>
+            {/* Cross-browser sweeping emerald glow for the nested F */}
+            <linearGradient
+              id={emeraldSweepId}
+              gradientUnits="userSpaceOnUse"
+              x1="-32"
+              y1="0"
+              x2="44"
+              y2="24"
+            >
+              <stop offset="0%" stopColor="rgba(52, 211, 153, 0.08)" />
+              <stop offset="30%" stopColor="rgba(52, 211, 153, 0.15)" />
+              <stop offset="50%" stopColor="rgba(110, 231, 183, 1)" />
+              <stop offset="70%" stopColor="rgba(52, 211, 153, 0.15)" />
+              <stop offset="100%" stopColor="rgba(52, 211, 153, 0.08)" />
+              <animateTransform
+                attributeName="gradientTransform"
+                type="translate"
+                from="-28 0"
+                to="92 0"
+                dur="1.8s"
+                repeatCount="indefinite"
+              />
+            </linearGradient>
           </defs>
 
-          {/* Ultra-faint ghost wireframe so the unlit logo parts disappear smoothly into the dark */}
-          <path
-            d={R_OUTLINE_PATH}
-            stroke="rgba(203, 213, 225, 0.08)"
-            strokeWidth="1.05"
-            strokeLinejoin="round"
-            fill="none"
-          />
-          <path
-            d={F_OUTLINE_PATH}
-            stroke="rgba(52, 211, 153, 0.08)"
-            strokeWidth="1.05"
-            strokeLinejoin="round"
-            fill="none"
-          />
-          <g transform="translate(47.2, 46.4) rotate(45)">
-            <path
-              d={LENS_OUTLINE_PATH}
-              stroke="rgba(203, 213, 225, 0.08)"
-              strokeWidth="1.05"
-              strokeLinejoin="round"
-              fill="none"
-            />
-            <circle
-              cx="0"
-              cy="0"
-              r="4.35"
-              stroke="rgba(52, 211, 153, 0.07)"
-              strokeWidth="1"
-              fill="none"
-            />
-          </g>
-
-          {/* Illuminated wireframe revealed strictly inside the moving glow beam (no box, no hat) */}
-          <g mask={`url(#${maskId})`}>
+          {/* Exact fx-resolver wireframe emblem (no box, no Santa hat) with moving glow fade */}
+          <g filter={`url(#${glowFilterId})`}>
             <path
               d={R_OUTLINE_PATH}
-              stroke="#E2E8F0"
+              stroke={`url(#${silverSweepId})`}
               strokeWidth="1.25"
               strokeLinecap="round"
               strokeLinejoin="round"
-              filter={`url(#${glowSilverId})`}
               fill="none"
             />
             <path
               d={F_OUTLINE_PATH}
-              stroke="#34D399"
+              stroke={`url(#${emeraldSweepId})`}
               strokeWidth="1.25"
               strokeLinecap="round"
               strokeLinejoin="round"
-              filter={`url(#${glowEmeraldId})`}
               fill="none"
             />
             <g transform="translate(47.2, 46.4) rotate(45)">
               <path
                 d={LENS_OUTLINE_PATH}
-                stroke="#E2E8F0"
-                strokeWidth="1.18"
+                stroke={`url(#${silverSweepId})`}
+                strokeWidth="1.2"
                 strokeLinecap="round"
                 strokeLinejoin="round"
-                filter={`url(#${glowSilverId})`}
                 fill="none"
               />
               <circle
                 cx="0"
                 cy="0"
                 r="4.35"
-                stroke="#6EE7B7"
-                strokeWidth="1.08"
+                stroke={`url(#${emeraldSweepId})`}
+                strokeWidth="1.1"
                 fill="none"
               />
             </g>
