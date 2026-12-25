@@ -26,6 +26,12 @@
     font-family: var(--font-sans);
     background-color: #080A0D;
     color: #F3F4F6;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
+    -webkit-tap-highlight-color: transparent;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -388,6 +394,57 @@
 .rise-delay-2 { animation-delay: 160ms; }
 .rise-delay-3 { animation-delay: 240ms; }
 .rise-delay-4 { animation-delay: 320ms; }
+
+/* Animated wireframe F/R logo stroke-draw loader */
+@keyframes logo-trace {
+  0% {
+    stroke-dashoffset: 100;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes logo-trace-rev {
+  0% {
+    stroke-dashoffset: 0;
+  }
+  100% {
+    stroke-dashoffset: 100;
+  }
+}
+
+@keyframes loader-label-pulse {
+  0%, 100% {
+    opacity: 0.58;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.logo-trace-r {
+  animation: logo-trace 1.9s linear infinite;
+}
+
+.logo-trace-f {
+  animation: logo-trace-rev 1.9s linear infinite;
+  animation-delay: -0.45s;
+}
+
+.logo-trace-lens {
+  animation: logo-trace 1.65s linear infinite;
+  animation-delay: -0.8s;
+}
+
+.logo-trace-lens-inner {
+  animation: logo-trace-rev 1.5s linear infinite;
+  animation-delay: -0.25s;
+}
+
+.loader-label-pulse {
+  animation: loader-label-pulse 1.8s ease-in-out infinite;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {

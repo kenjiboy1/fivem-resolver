@@ -633,7 +633,7 @@ export function DottedGlobe({ countries, allCountries = [], onFilterCountry }: D
       </div>
 
       {/* Clean full-height centered globe with zero buttons underneath */}
-      <div ref={stageRef} className="relative flex-1 flex items-center justify-center min-h-[340px]">
+      <div ref={stageRef} className="relative flex-1 flex items-center justify-center min-h-[260px] sm:min-h-[340px]">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
@@ -642,7 +642,7 @@ export function DottedGlobe({ countries, allCountries = [], onFilterCountry }: D
           onPointerCancel={handlePointerLeave}
           onPointerLeave={handlePointerLeave}
           aria-label="Interactive globe highlighting live FiveM server regions"
-          className={`w-full max-w-[390px] aspect-square touch-none ${
+          className={`w-full max-w-[300px] sm:max-w-[390px] aspect-square touch-none ${
             hovered ? 'cursor-pointer' : 'cursor-grab active:cursor-grabbing'
           }`}
         />

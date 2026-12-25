@@ -96,44 +96,60 @@ export function FestiveLayer({ enabled }: { enabled: boolean }) {
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    let width = window.innerWidth;
-    let height = window.innerHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    let width = Math.max(1, window.innerWidth);
+    let height = Math.max(1, window.innerHeight);
+    let dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 1.5));
 
-    const resize = () => {
-      width = window.innerWidth;
-      height = window.innerHeight;
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-    resize();
-    window.addEventListener('resize', resize, { passive: true });
-
-    const count = Math.min(72, Math.max(36, Math.round(width / 22)));
+    const count = Math.min(width < 640 ? 24 : 68, Math.max(20, Math.round(width / (width < 640 ? 18 : 22))));
     const flakes: Snowflake[] = Array.from({ length: count }, (_, idx) => {
       const crystal = idx % 6 === 0;
       return {
         x: Math.random() * width,
         y: Math.random() * height,
-        r: crystal ? 3.8 + Math.random() * 2.8 : 0.9 + Math.random() * 2.2,
-        speedY: crystal ? 0.22 + Math.random() * 0.28 : 0.26 + Math.random() * 0.58,
-        swayAmp: crystal ? 0.35 + Math.random() * 0.4 : 0.22 + Math.random() * 0.52,
+        r: crystal ? 3.6 + Math.random() * 2.4 : 0.9 + Math.random() * 2.0,
+        speedY: crystal ? 0.22 + Math.random() * 0.26 : 0.26 + Math.random() * 0.52,
+        swayAmp: crystal ? 0.3 + Math.random() * 0.35 : 0.2 + Math.random() * 0.45,
         swaySpeed: 0.008 + Math.random() * 0.015,
         phase: Math.random() * Math.PI * 2,
-        alpha: crystal ? 0.16 + Math.random() * 0.22 : 0.14 + Math.random() * 0.34,
+        alpha: crystal ? 0.14 + Math.random() * 0.2 : 0.12 + Math.random() * 0.3,
         crystal,
         rot: Math.random() * Math.PI * 2,
         rotSpeed: (Math.random() - 0.5) * 0.008,
       };
     });
 
+    const resize = () => {
+      const vv = window.visualViewport;
+      const nextW = Math.max(1, Math.round(vv ? Math.min(window.innerWidth, vv.width) : window.innerWidth));
+      const nextH = Math.max(1, Math.round(vv ? Math.max(window.innerHeight, vv.height) : window.innerHeight));
+      dpr = Math.max(1, Math.min(window.devicePixelRatio || 1, 1.5));
+      width = nextW;
+      height = nextH;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      canvas.style.width = `${width}px`;
+      canvas.style.height = `${height}px`;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      for (const f of flakes) {
+        if (f.x < 0 || f.x > width) f.x = Math.random() * width;
+        if (f.y < 0 || f.y > height) f.y = Math.random() * height;
+      }
+    };
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+    window.visualViewport?.addEventListener('resize', resize, { passive: true });
+
     let rafId = 0;
     let tick = 0;
 
     const draw = () => {
       tick += 1;
-      ctx.clearRect(0, 0, width, height);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
       for (const f of flakes) {
         f.y += f.speedY;
@@ -145,7 +161,7 @@ export function FestiveLayer({ enabled }: { enabled: boolean }) {
           f.x = Math.random() * width;
         }
         if (f.x < -12) f.x = width + 12;
-        if (f.x > width + 12) f.x = -12;
+        else if (f.x > width + 12) f.x = -12;
 
         if (f.crystal) {
           drawCrystal(ctx, f.x, f.y, f.r, f.rot, f.alpha);
@@ -165,6 +181,7 @@ export function FestiveLayer({ enabled }: { enabled: boolean }) {
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener('resize', resize);
+      window.visualViewport?.removeEventListener('resize', resize);
     };
   }, [enabled]);
 
@@ -172,18 +189,22 @@ export function FestiveLayer({ enabled }: { enabled: boolean }) {
 
   return (
     <>
-      {/* Gentle multi-depth parallax snowfall + rotating snow crystals (behind UI) */}
-      <canvas
-        ref={canvasRef}
+      {/* Gentle multi-depth parallax snowfall + rotating snow crystals (clipped cleanly behind UI) */}
+      <div
         aria-hidden="true"
-        className="fixed inset-0 w-full h-full pointer-events-none z-0"
-      />
+        className="fixed inset-0 overflow-hidden pointer-events-none z-0"
+      >
+        <canvas
+          ref={canvasRef}
+          className="block w-full h-full pointer-events-none"
+        />
+      </div>
 
       {/* Minimalist midnight Nordic pine silhouettes softly framing bottom corners */}
       <svg
         aria-hidden="true"
         viewBox="0 0 260 190"
-        className="fixed bottom-0 left-0 w-44 sm:w-64 h-auto pointer-events-none z-0 opacity-65 select-none"
+        className="fixed bottom-0 left-0 w-28 sm:w-64 h-auto pointer-events-none z-0 opacity-45 sm:opacity-65 select-none"
         fill="none"
       >
         <defs>
@@ -212,7 +233,7 @@ export function FestiveLayer({ enabled }: { enabled: boolean }) {
       <svg
         aria-hidden="true"
         viewBox="0 0 260 190"
-        className="fixed bottom-0 right-0 w-44 sm:w-64 h-auto pointer-events-none z-0 opacity-65 select-none -scale-x-100"
+        className="fixed bottom-0 right-0 w-28 sm:w-64 h-auto pointer-events-none z-0 opacity-45 sm:opacity-65 select-none -scale-x-100"
         fill="none"
       >
         <defs>

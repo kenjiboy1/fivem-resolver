@@ -52,6 +52,7 @@ import { RisingServersModal } from './components/RisingServersModal.tsx';
 import { CommandPalette } from './components/CommandPalette.tsx';
 import { ServerIcon } from './components/ServerIcon.tsx';
 import { BrandLogo, LensIcon } from './components/BrandLogo.tsx';
+import { BrandLogoLoader } from './components/BrandLogoLoader.tsx';
 import { FestiveLayer } from './components/FestiveLayer.tsx';
 import { CountryFlag } from './components/CountryFlag.tsx';
 
@@ -138,14 +139,19 @@ export default function App() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [risingOpen, setRisingOpen] = useState(false);
   const [compareSeed, setCompareSeed] = useState<ResolvedServer | null>(null);
+  const [navLoading, setNavLoading] = useState<'rising' | 'scripts' | 'compare' | null>(null);
+  const navLoaderTimerRef = useRef<number | null>(null);
   const [bootStage, setBootStage] = useState<'loading' | 'exiting' | 'done'>('loading');
 
   useEffect(() => {
-    const t1 = window.setTimeout(() => setBootStage('exiting'), 560);
-    const t2 = window.setTimeout(() => setBootStage('done'), 1000);
+    const t1 = window.setTimeout(() => setBootStage('exiting'), 950);
+    const t2 = window.setTimeout(() => setBootStage('done'), 1390);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
+      if (navLoaderTimerRef.current !== null) {
+        window.clearTimeout(navLoaderTimerRef.current);
+      }
     };
   }, []);
   const [winterMode, setWinterMode] = useState<boolean>(() => {
@@ -602,9 +608,28 @@ export default function App() {
     }
   };
 
+  const openSectionWithLoader = useCallback(
+    (section: 'rising' | 'scripts' | 'compare', seed?: ResolvedServer) => {
+      if (section === 'compare') {
+        setCompareSeed(seed || activeServer || null);
+      }
+      if (navLoaderTimerRef.current !== null) {
+        window.clearTimeout(navLoaderTimerRef.current);
+      }
+      setNavLoading(section);
+      navLoaderTimerRef.current = window.setTimeout(() => {
+        navLoaderTimerRef.current = null;
+        setNavLoading(null);
+        if (section === 'rising') setRisingOpen(true);
+        else if (section === 'scripts') setResourcesOpen(true);
+        else setCompareOpen(true);
+      }, 480);
+    },
+    [activeServer]
+  );
+
   const handleOpenCompare = (srv?: ResolvedServer) => {
-    setCompareSeed(srv || activeServer || null);
-    setCompareOpen(true);
+    openSectionWithLoader('compare', srv);
   };
 
   const scrollToBrowser = () => {
@@ -700,29 +725,43 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen flex flex-col text-[#F3F4F6] relative ${
+      className={`min-h-screen flex flex-col text-[#F3F4F6] relative overflow-x-clip ${
         winterMode ? 'studio-bg-christmas' : 'studio-bg'
       }`}
     >
       <FestiveLayer enabled={winterMode} />
 
-      {/* Sleek animated load-in curtain on page load / refresh */}
+      {/* Sleek animated wireframe load-in curtain on page load / refresh */}
       {bootStage !== 'done' && (
         <div
           aria-hidden="true"
-          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center gap-6 bg-[#06080B] pointer-events-none ${
+          className={`fixed inset-0 z-[100] flex flex-col items-center justify-center bg-[#06080B] pointer-events-none ${
             bootStage === 'exiting' ? 'boot-curtain-exit' : ''
           }`}
         >
-          <div className="relative boot-logo-in flex flex-col items-center gap-3">
-            <div className="absolute -inset-10 rounded-full bg-[#10B981]/12 blur-3xl pointer-events-none" />
-            <BrandLogo size={46} festive={winterMode} />
-            <p className="relative text-xs font-mono tracking-wide text-[#6B7280]">
-              Connecting to live Cfx.re directory
-            </p>
+          <div className="boot-logo-in">
+            <BrandLogoLoader size={74} label="Loading..." />
           </div>
-          <div className="w-44 h-[2px] rounded-full bg-white/[0.08] overflow-hidden">
-            <div className="boot-bar-fill h-full w-full bg-gradient-to-r from-[#059669] via-[#10B981] to-[#6EE7B7]" />
+        </div>
+      )}
+
+      {/* Brief animated wireframe logo loader when opening Rising, Scripts, or Compare */}
+      {navLoading !== null && (
+        <div
+          aria-label="Loading view"
+          className="modal-backdrop-in fixed inset-0 z-[90] flex items-center justify-center bg-[#06080B]/92 backdrop-blur-md"
+        >
+          <div className="modal-pop-in">
+            <BrandLogoLoader
+              size={70}
+              label={
+                navLoading === 'rising'
+                  ? 'Loading rising...'
+                  : navLoading === 'scripts'
+                    ? 'Loading scripts...'
+                    : 'Loading compare...'
+              }
+            />
           </div>
         </div>
       )}
@@ -759,14 +798,14 @@ export default function App() {
               label: 'Rising',
               icon: TrendingUp,
               active: risingOpen,
-              onClick: () => setRisingOpen(true),
+              onClick: () => openSectionWithLoader('rising'),
             },
             {
               key: 'scripts',
               label: 'Scripts',
               icon: Layers,
               active: resourcesOpen,
-              onClick: () => setResourcesOpen(true),
+              onClick: () => openSectionWithLoader('scripts'),
             },
             {
               key: 'compare',
@@ -905,8 +944,8 @@ export default function App() {
                   <>
                     <div className="hidden md:flex items-center gap-1">
                       {[
-                        { label: 'Rising', icon: TrendingUp, active: risingOpen, onClick: () => setRisingOpen(true) },
-                        { label: 'Scripts', icon: Layers, active: resourcesOpen, onClick: () => setResourcesOpen(true) },
+                        { label: 'Rising', icon: TrendingUp, active: risingOpen, onClick: () => openSectionWithLoader('rising') },
+                        { label: 'Scripts', icon: Layers, active: resourcesOpen, onClick: () => openSectionWithLoader('scripts') },
                         { label: 'Compare', icon: SlidersHorizontal, active: compareOpen, onClick: () => handleOpenCompare() },
                       ].map((tool) => {
                         const Icon = tool.icon;
@@ -1103,7 +1142,7 @@ export default function App() {
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 130 22"
-                      className="pointer-events-none absolute -top-[1px] left-5 w-[112px] h-[19px] z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
+                      className="pointer-events-none absolute -top-[1px] left-4 sm:left-5 w-[82px] sm:w-[112px] h-[15px] sm:h-[19px] z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
                       fill="none"
                     >
                       <defs>
@@ -1123,7 +1162,7 @@ export default function App() {
                     <svg
                       aria-hidden="true"
                       viewBox="0 0 120 26"
-                      className="pointer-events-none absolute -top-[3px] right-6 w-[104px] h-[22px] z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
+                      className="pointer-events-none absolute -top-[3px] right-4 sm:right-6 w-[76px] sm:w-[104px] h-[17px] sm:h-[22px] z-20 drop-shadow-[0_2px_4px_rgba(0,0,0,0.45)]"
                       fill="none"
                     >
                       <defs>
@@ -2227,23 +2266,23 @@ export default function App() {
         )}
       </main>
 
-      <footer className="relative z-10 border-t border-[#1A2029] py-6">
-        <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280]">
+      <footer className="relative z-10 border-t border-[#1A2029] pt-6 pb-24 md:pb-6">
+        <div className="max-w-7xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#6B7280] text-center sm:text-left">
           <span>
             fx-resolver is an independent tool and is not affiliated with Cfx.re, FiveM, or
             Rockstar Games.
           </span>
-          <div className="flex items-center gap-5 shrink-0">
+          <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5 shrink-0">
             <button
               type="button"
-              onClick={() => setRisingOpen(true)}
+              onClick={() => openSectionWithLoader('rising')}
               className="hover:text-[#F3F4F6] cursor-pointer"
             >
               Rising
             </button>
             <button
               type="button"
-              onClick={() => setResourcesOpen(true)}
+              onClick={() => openSectionWithLoader('scripts')}
               className="hover:text-[#F3F4F6] cursor-pointer"
             >
               Indexed scripts
@@ -2268,6 +2307,60 @@ export default function App() {
           </div>
         </div>
       </footer>
+
+      {/* Sleek floating mobile navigation dock (gives phone users 1-tap access to every view) */}
+      <nav
+        aria-label="Mobile navigation"
+        className="md:hidden fixed bottom-3 inset-x-3 z-40 mx-auto max-w-sm rounded-2xl bg-[#090D12]/90 backdrop-blur-2xl border border-white/[0.11] shadow-[0_16px_44px_rgba(0,0,0,0.72),inset_0_1px_0_rgba(110,231,183,0.14)] p-1.5 grid grid-cols-4 gap-1"
+      >
+        {[
+          {
+            key: 'directory',
+            label: 'Directory',
+            icon: Globe,
+            active: !activeServer && inDirectory && !risingOpen && !resourcesOpen && !compareOpen,
+            onClick: scrollToBrowser,
+          },
+          {
+            key: 'rising',
+            label: 'Rising',
+            icon: TrendingUp,
+            active: risingOpen,
+            onClick: () => openSectionWithLoader('rising'),
+          },
+          {
+            key: 'scripts',
+            label: 'Scripts',
+            icon: Layers,
+            active: resourcesOpen,
+            onClick: () => openSectionWithLoader('scripts'),
+          },
+          {
+            key: 'compare',
+            label: 'Compare',
+            icon: SlidersHorizontal,
+            active: compareOpen,
+            onClick: () => handleOpenCompare(),
+          },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={item.onClick}
+              className={`flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl text-[10px] font-medium transition-all active:scale-[0.95] cursor-pointer ${
+                item.active
+                  ? 'bg-[#10B981]/16 text-[#34D399]'
+                  : 'text-[#9DA7B4] hover:text-white hover:bg-white/[0.05]'
+              }`}
+            >
+              <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span className="truncate">{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
       <CommandPalette
         open={paletteOpen}

@@ -79,7 +79,6 @@ interface MasterSnapshot {
 }
 
 let masterSnapshot: MasterSnapshot | null = null;
-let masterFetchInFlight: Promise<MasterSnapshot> | null = null;
 
 interface CacheEntry<T> {
   data: T;
@@ -603,22 +602,17 @@ async function getMasterSnapshot(): Promise<MasterSnapshot> {
   if (masterSnapshot && masterSnapshot.expiresAt > Date.now()) {
     return masterSnapshot;
   }
-  if (masterFetchInFlight) {
-    return masterFetchInFlight;
+  try {
+    const snap = await fetchMasterSnapshot();
+    masterSnapshot = snap;
+    return snap;
+  } catch (err) {
+    // Serve the last completed plain-data snapshot if available rather than sharing promises across requests
+    if (masterSnapshot) {
+      return masterSnapshot;
+    }
+    throw err;
   }
-  const promise = fetchMasterSnapshot()
-    .then((snap) => {
-      masterSnapshot = snap;
-      return snap;
-    })
-    .finally(() => {
-      masterFetchInFlight = null;
-    });
-  masterFetchInFlight = promise;
-  if (masterSnapshot) {
-    return masterSnapshot;
-  }
-  return promise;
 }
 
 async function readBoundedText(res: Response, maxBytes: number): Promise<string> {

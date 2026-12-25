@@ -4,7 +4,6 @@ import {
   Check,
   ChevronRight,
   Copy,
-  Loader2,
   RefreshCw,
   Search,
   TrendingUp,
@@ -16,6 +15,7 @@ import { formatRelativeTime } from '../lib/cfxUtils.ts';
 import { apiUrl } from '../lib/api.ts';
 import { ServerIcon } from './ServerIcon.tsx';
 import { CountryFlag } from './CountryFlag.tsx';
+import { BrandLogoLoader } from './BrandLogoLoader.tsx';
 
 interface RisingServersModalProps {
   open: boolean;
@@ -31,31 +31,6 @@ function computeRisingScore(s: MasterServerSummary): number {
   if (s.clients < 10) return -1;
   const fill = s.maxClients > 0 ? Math.min(1, s.clients / s.maxClients) : 0.3;
   return (s.clients * (fill + 0.35)) / Math.log10(Math.max(0, s.upvotePower) + 25);
-}
-
-function SnowCap({ idSuffix }: { idSuffix: string }) {
-  const gradId = `snow-cap-${idSuffix}`;
-  return (
-    <svg
-      aria-hidden="true"
-      viewBox="0 0 320 28"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute -top-[3px] left-0 right-0 w-full h-[22px] z-20 drop-shadow-[0_3px_6px_rgba(0,0,0,0.45)]"
-      fill="none"
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="28" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="68%" stopColor="#E6F2F8" />
-          <stop offset="100%" stopColor="#BDD4E2" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M0 16 C0 8, 8 3, 22 4 C34 5, 42 9, 54 6 C68 2, 82 5, 96 10 C110 15, 122 8, 138 7 C154 6, 166 13, 182 9 C198 5, 212 10, 228 7 C246 4, 260 11, 276 8 C292 5, 306 5, 314 10 C318 12, 320 15, 320 18 C312 16, 304 18, 294 21 C282 24, 272 17, 258 20 C244 23, 232 16, 218 20 C204 24, 190 17, 176 20 C160 23, 148 16, 132 19 C116 22, 104 16, 90 20 C76 24, 62 17, 48 20 C34 23, 20 17, 8 20 C3 21, 0 19, 0 16 Z"
-        fill={`url(#${gradId})`}
-      />
-    </svg>
-  );
 }
 
 function Sparkline({
@@ -140,7 +115,6 @@ export function RisingServersModal({
   open,
   onClose,
   overview,
-  winterMode = true,
   onInspectCode,
 }: RisingServersModalProps) {
   const uid = useId().replace(/:/g, '');
@@ -324,7 +298,7 @@ export function RisingServersModal({
           <X className="w-4 h-4" aria-hidden="true" />
         </button>
 
-        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-5 sm:px-8 py-7 sm:py-8 space-y-7">
+        <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 sm:px-8 py-6 sm:py-8 space-y-6 sm:space-y-7">
           {/* Editorial Heading + Toggle */}
           <div className="space-y-4 pr-10">
             <div className="space-y-2">
@@ -389,9 +363,8 @@ export function RisingServersModal({
           </div>
 
           {loading && items.length === 0 ? (
-            <div className="py-20 flex flex-col items-center justify-center gap-3 text-xs text-[#8E98A6]">
-              <Loader2 className="w-6 h-6 text-[#10B981] animate-spin" aria-hidden="true" />
-              <span>Loading live FiveM rankings...</span>
+            <div className="py-20 flex flex-col items-center justify-center">
+              <BrandLogoLoader size={62} label="Loading..." />
             </div>
           ) : error ? (
             <div className="py-16 text-center space-y-2">
@@ -455,8 +428,8 @@ export function RisingServersModal({
                 </div>
               ) : (
                 <>
-                  {/* 3-Card Podium Showcase (#2 Left · #1 Center Elevated · #3 Right) */}
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:items-end pt-3">
+                  {/* 3-Card Podium Showcase (#2 Left · #1 Center Elevated · #3 Right on desktop, stacked cleanly on mobile/tablet) */}
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 lg:items-end pt-1">
                     {podiumOrder.map(({ server: srv, rank }) => {
                       const fillPct =
                         srv.maxClients > 0
@@ -474,6 +447,13 @@ export function RisingServersModal({
                           : rank === 2
                             ? 'border-[#10B981]/30 hover:border-[#34D399]/50'
                             : 'border-[#C08457]/30 hover:border-[#D98A54]/50';
+
+                      const topHairline =
+                        rank === 1
+                          ? 'via-[#FACC15]/60'
+                          : rank === 2
+                            ? 'via-[#34D399]/55'
+                            : 'via-[#D98A54]/55';
 
                       const rankColor =
                         rank === 1
@@ -505,10 +485,20 @@ export function RisingServersModal({
                               onClose();
                             }
                           }}
-                          className={`group relative rounded-2xl border ${cardBorder} transition-all duration-300 cursor-pointer flex flex-col justify-between p-5 overflow-visible shadow-[0_20px_54px_rgba(0,0,0,0.55)] hover:-translate-y-1 ${
-                            rank === 1 ? 'md:min-h-[252px] md:order-2' : rank === 2 ? 'md:min-h-[218px] md:order-1' : 'md:min-h-[212px] md:order-3'
+                          className={`group relative min-w-0 rounded-2xl border ${cardBorder} transition-all duration-300 cursor-pointer flex flex-col justify-between p-4 sm:p-5 overflow-hidden shadow-[0_20px_54px_rgba(0,0,0,0.55)] hover:-translate-y-1 ${
+                            rank === 1
+                              ? 'order-1 lg:min-h-[252px] lg:order-2'
+                              : rank === 2
+                                ? 'order-2 lg:min-h-[218px] lg:order-1'
+                                : 'order-3 lg:min-h-[212px] lg:order-3'
                           }`}
                         >
+                          {/* Clean top accent specular hairline */}
+                          <div
+                            aria-hidden="true"
+                            className={`pointer-events-none absolute top-0 inset-x-0 h-px bg-gradient-to-r from-transparent ${topHairline} to-transparent z-20`}
+                          />
+
                           {/* Clipped ambient blurred server icon backdrop */}
                           <div className="absolute inset-0 rounded-2xl overflow-hidden pointer-events-none">
                             {srv.iconUrl && (
@@ -524,18 +514,15 @@ export function RisingServersModal({
                             />
                           </div>
 
-                          {/* Sculpted snow cap matching the holiday theme */}
-                          {winterMode && <SnowCap idSuffix={`${uid}-${rank}`} />}
-
                           {/* Card Top: Server Icon + Name + Country + Big Rank */}
-                          <div className="relative z-10 flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-3 min-w-0">
+                          <div className="relative z-10 flex items-start justify-between gap-3 min-w-0">
+                            <div className="flex items-start gap-3 min-w-0 flex-1">
                               <ServerIcon src={srv.iconUrl} name={srv.hostname} size="md" />
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-1">
                                 <h4 className="font-display text-sm sm:text-[15px] font-bold text-white leading-snug line-clamp-2 group-hover:text-[#A7F3D0] transition-colors">
                                   {srv.hostname}
                                 </h4>
-                                <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#9CA3AF]">
+                                <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-[#9CA3AF] max-w-full">
                                   {srv.countryCode && (
                                     <CountryFlag iso2={srv.countryCode} size="xs" />
                                   )}
@@ -552,8 +539,8 @@ export function RisingServersModal({
                             </span>
                           </div>
 
-                          {/* Card Bottom: Emerald Stat + Sparkline / Live Fill */}
-                          <div className="relative z-10 flex items-end justify-between gap-3 mt-6">
+                          {/* Card Bottom: Emerald Players Stat + Sparkline / Live Fill */}
+                          <div className="relative z-10 flex flex-wrap items-end justify-between gap-3 mt-6">
                             <div className="min-w-0 space-y-1">
                               <p className="font-display text-2xl sm:text-[26px] font-bold text-[#34D399] leading-none tabular-nums tracking-tight">
                                 <span className="text-sm align-middle mr-1">▲</span>
@@ -572,7 +559,7 @@ export function RisingServersModal({
                                   </>
                                 ) : (
                                   <>
-                                    players · {srv.maxClients.toLocaleString()} slots
+                                    players online
                                     {srv.upvotePower > 0
                                       ? ` · ${srv.upvotePower.toLocaleString()} votes`
                                       : ''}
